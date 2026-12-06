@@ -2,6 +2,17 @@
 
 Un juego de defensa con dos ranas, espadas, seis oleadas, mejoras y el jefe final Don Zumbón. Funciona con controles táctiles o teclado y guarda récords y medallas en el navegador.
 
+## Novedades (versión 5): gráficos
+
+- **Escenario vivo**: lluvia desde la oleada 4, tormenta con relámpagos y truenos en la oleada 6 y en el duelo, color de ambiente que oscurece oleada a oleada, destellos en el agua, reflejo de la luna, niebla que se desplaza, luciérnagas con brillo y peces que cruzan bajo la superficie.
+- **Combate con más impacto**: tajos en media luna que barren de arriba abajo, estela de las ranas al atacar, estrellas de impacto, chispas, una breve pausa de golpe en los perfectos, zoom de cámara y bichos que caen al agua con salpicadura.
+- **Bichos y jefe**: reflejo en el agua, aparición suave, diana giratoria al estar a tiro, destello blanco al recibir golpes, líneas de velocidad en las avispas, aura de Don Zumbón, imágenes fantasma al embestir y tono rojo cuando se enfada.
+- **Supercroac** con onda expansiva, ondas en el agua y un único total de puntos; **victoria** con explosión y confeti.
+- **Avisos visuales**: brillo en el borde por donde llega el peligro y latido rojo con una sola vida.
+- **Interfaz animada**: título flotante con brillo, marcador que salta, corazones que se rompen o reaparecen, barra de energía con reflejo, barra del jefe con rastro del daño, carteles y mejoras que entran con impulso, estrellas y puntuación final que cuentan hacia arriba.
+- Con **«Reducir movimiento»** activado no hay sacudidas, zoom ni animaciones de interfaz, y los destellos se atenúan.
+- Más fluido que antes: el fondo se dibuja una sola vez y los brillos usan texturas precalculadas en lugar de sombras difuminadas, que son lentas en Safari.
+
 ## Novedades (versión 4)
 
 - **Tres dificultades** en el menú: *Tranquila* (6 vidas, bichos más lentos, puntos ×0,8), *Brava* (la de siempre) y *Legendaria* (4 vidas, bichos más rápidos, puntos ×1,35). La elección se recuerda.
@@ -53,6 +64,8 @@ Sigue siendo un juego web: el acceso no lo convierte en una aplicación nativa. 
 - `game.mjs`: controles, sonido y coordinación de la pantalla.
 - `core.mjs`: reglas, oleadas, mejoras y jefe final.
 - `frog-animation.mjs` y `combat-visuals.mjs`: animaciones y dibujo de personajes.
+- `fx.mjs`: efectos (partículas, tajos, impactos, ondas, textos flotantes y destellos).
+- `ambient.mjs`: escenario vivo (agua, luna, niebla, peces, luciérnagas, lluvia y tormenta).
 - `profile.mjs`: récords y medallas locales.
 - `sw.js`: copia del juego para jugar sin conexión.
 - `tests/core.test.mjs`: pruebas de las reglas con `node --test`.

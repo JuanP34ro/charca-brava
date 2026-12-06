@@ -3,11 +3,14 @@
  * the clock, pauses, model and image loading. Atlas cells face LEFT and occupy
  * a 2 × 2 grid: mosquito, beetle, wasp, Don Zumbón.
  */
+import { drawTinted, drawGlow } from './fx.mjs';
+
 const TAU = Math.PI * 2;
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
 const number = (n, fallback = 0) => Number.isFinite(n) ? n : fallback;
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = n => { const t = clamp(n, 0, 1); return t * t * (3 - 2 * t); };
+const fract = n => n - Math.floor(n);
 
 const TYPE_INDEX = Object.freeze({ mosquito: 0, beetle: 1, wasp: 2, boss: 3 });
 // Normalized cell crops. A small clear border keeps antialiased limbs intact.
@@ -33,7 +36,8 @@ function ellipse(ctx, x, y, rx, ry, fill) {
   if (fill) { ctx.fillStyle = fill; ctx.fill(); }
 }
 
-function atlasCell(ctx, atlas, type, drawSize) {
+/** `tint` = { rgb, amount } tiñe el dibujo (destello blanco al recibir un golpe). */
+function atlasCell(ctx, atlas, type, drawSize, tint) {
   const width = atlas?.naturalWidth || atlas?.width;
   const height = atlas?.naturalHeight || atlas?.height;
   if (!width || !height || atlas.complete === false) return false;
@@ -42,9 +46,45 @@ function atlasCell(ctx, atlas, type, drawSize) {
   const [u, v, w, h] = CELL_CROPS[index];
   const sw = cellW * w, sh = cellH * h;
   const scale = drawSize / Math.max(sw, sh);
-  ctx.drawImage(atlas, (index % 2 + u) * cellW, (Math.floor(index / 2) + v) * cellH,
-    sw, sh, -sw * scale / 2, -sh * scale / 2, sw * scale, sh * scale);
+  const sx = (index % 2 + u) * cellW, sy = (Math.floor(index / 2) + v) * cellH;
+  if (tint && tint.amount > 0.01) {
+    drawTinted(ctx, atlas, sx, sy, sw, sh, -sw * scale / 2, -sh * scale / 2, sw * scale, sh * scale, tint.rgb, tint.amount);
+  } else {
+    ctx.drawImage(atlas, sx, sy, sw, sh, -sw * scale / 2, -sh * scale / 2, sw * scale, sh * scale);
+  }
   return true;
+}
+
+/** Reflejo invertido y tembloroso sobre el agua, bajo la sombra del bicho. */
+function reflection(ctx, atlas, type, p, drawSize, waterY, clock, alpha) {
+  if (!(alpha > 0.01) || !atlas) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const mirrorY = waterY + (waterY - p.y) * 0.85;
+  ctx.translate(p.x + Math.sin(clock * 5 + p.x * 0.05) * 1.5, mirrorY);
+  ctx.scale(p.mirror * (1 + Math.sin(clock * 6 + p.y) * 0.03), -0.62);
+  atlasCell(ctx, atlas, type, drawSize);
+  ctx.restore();
+}
+
+/** Diana de «a tiro» y «perfecto»: segmentos que giran y se cierran. */
+function targetRing(ctx, x, y, size, perfect, clock) {
+  ctx.save();
+  const rx = size * 0.5, ry = size * 0.36;
+  if (perfect) {
+    ctx.globalCompositeOperation = 'lighter';
+    drawGlow(ctx, '110,255,225', x, y, size * 0.62, 0.32 + Math.sin(clock * 19) * 0.1);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.globalAlpha = perfect ? 0.95 : 0.7;
+  ctx.strokeStyle = perfect ? '#b8fff0' : '#ffd677';
+  ctx.lineWidth = perfect ? 2.6 : 1.6; ctx.lineCap = 'round';
+  const segments = 4, gap = perfect ? 0.32 : 0.55, spin = clock * (perfect ? 2.6 : 1.1);
+  for (let i = 0; i < segments; i++) {
+    const a = spin + i * TAU / segments;
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, a, a + TAU / segments - gap); ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /** Mapping shared by live enemies, hit particles and point popups. */
@@ -127,28 +167,33 @@ export function drawCombatEnemy(ctx, enemy = {}, layout = {}, options = {}) {
   if (number(enemy.warning) > 0) {
     warningBadge(ctx, enemy.side === 'left' ? 22 : world.width - 22, p.y, clock);
   }
+  // Aparecen suavemente desde el borde en lugar de surgir de golpe.
+  const appear = smooth(progress / 0.07);
   ctx.save();
-  ellipse(ctx, p.x, p.groundY, p.drawSize * 0.27, p.drawSize * 0.07, 'rgba(0,18,26,.17)');
-  if (ready) {
-    ctx.strokeStyle = perfect ? 'rgba(196,255,170,.95)' : 'rgba(255,214,119,.75)';
-    ctx.lineWidth = perfect ? 2.7 : 1.4;
-    ctx.beginPath(); ctx.ellipse(p.x, p.y + p.drawSize * 0.12, p.drawSize * 0.48,
-      p.drawSize * 0.34, 0, 0, TAU); ctx.stroke();
-    if (perfect) {
-      ctx.globalAlpha = 0.55 + Math.sin(clock * 19) * 0.2;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.drawSize * 0.55, -0.75, 0.65); ctx.stroke();
-      ctx.globalAlpha = 1;
+  ctx.globalAlpha = appear;
+  ellipse(ctx, p.x, p.groundY, p.drawSize * 0.27, p.drawSize * 0.07, 'rgba(0,18,26,.2)');
+  if (options.reflect !== false) {
+    reflection(ctx, options.atlas, enemy.type, p, p.drawSize, p.groundY + p.drawSize * 0.08, clock,
+      0.2 * appear * (1 - smooth((progress - 0.3) / 0.3)));
+  }
+  if (ready) targetRing(ctx, p.x, p.y + p.drawSize * 0.08, p.drawSize, perfect, clock);
+  ctx.globalAlpha = appear;
+  ctx.translate(p.x, p.y); ctx.rotate(p.rotation);
+  // Zumbido: un temblor mínimo de las alas en los voladores.
+  const buzz = enemy.type === 'beetle' ? 0 : Math.sin(clock * 46 + number(enemy.phase)) * 0.018;
+  ctx.scale(p.mirror * (1 + flash * 0.12), (1 - flash * 0.12) * (1 + buzz));
+  if (enemy.type === 'wasp') {
+    // Líneas de velocidad detrás de la avispa.
+    ctx.strokeStyle = 'rgba(255,214,120,.38)'; ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      const y = (i - 1) * p.drawSize * 0.13, off = fract(clock * 3 + i * 0.37) * p.drawSize * 0.3;
+      ctx.lineWidth = 2 - i * 0.4;
+      ctx.beginPath(); ctx.moveTo(p.drawSize * 0.38 + off, y); ctx.lineTo(p.drawSize * (0.75 + i * 0.08) + off, y); ctx.stroke();
     }
   }
-  ctx.translate(p.x, p.y); ctx.rotate(p.rotation);
-  ctx.scale(p.mirror * (1 + flash * 0.10), 1 - flash * 0.10);
-  if (enemy.type === 'wasp') {
-    const trail = ctx.createLinearGradient(0, 0, p.drawSize, 0);
-    trail.addColorStop(0, 'rgba(255,199,92,.22)'); trail.addColorStop(1, 'rgba(255,199,92,0)');
-    ctx.fillStyle = trail; ctx.fillRect(0, -p.drawSize * 0.11, p.drawSize, p.drawSize * 0.22);
+  if (!atlasCell(ctx, options.atlas, enemy.type, p.drawSize, flash > 0 ? { rgb: '255,250,225', amount: flash * 0.85 } : null)) {
+    fallbackBug(ctx, enemy.type, p.drawSize, clock, enemy.hp);
   }
-  if (flash > 0) { ctx.shadowColor = '#fff0ba'; ctx.shadowBlur = flash * 13; }
-  if (!atlasCell(ctx, options.atlas, enemy.type, p.drawSize)) fallbackBug(ctx, enemy.type, p.drawSize, clock, enemy.hp);
   ctx.restore();
 
   if (number(enemy.maxHp, 1) > 1) {
@@ -212,12 +257,28 @@ export function drawBoss(ctx, boss, layout = {}, options = {}) {
     bossPath(ctx, p, blocked ? 'rgba(141,248,220,.6)' : 'rgba(255,141,111,.65)', clock);
   }
 
+  const enraged = Boolean(boss.enraged);
+  const waterY = p.lowY + p.drawSize * 0.42;
   ctx.save();
-  const halo = ctx.createRadialGradient(p.x, p.y, p.drawSize * 0.19, p.x, p.y, p.drawSize * 0.65);
-  halo.addColorStop(0, blocked ? 'rgba(104,255,209,.30)' : vulnerable ? 'rgba(255,205,94,.32)' : 'rgba(141,89,221,.23)');
-  halo.addColorStop(1, 'rgba(91,40,164,0)');
-  ctx.fillStyle = halo; ctx.fillRect(p.x - p.drawSize * 0.7, p.y - p.drawSize * 0.7, p.drawSize * 1.4, p.drawSize * 1.4);
-  ellipse(ctx, p.x, p.lowY + p.drawSize * 0.42, p.drawSize * 0.40, p.drawSize * 0.09, 'rgba(1,11,30,.25)');
+  ctx.globalCompositeOperation = 'lighter';
+  const auraRgb = blocked ? '104,255,209' : vulnerable ? '255,205,94' : enraged ? '255,70,50' : '150,90,235';
+  const auraPulse = enraged ? 0.55 + 0.25 * Math.sin(clock * 9) : 0.42 + 0.1 * Math.sin(clock * 3);
+  drawGlow(ctx, auraRgb, p.x, p.y, p.drawSize * (enraged ? 0.9 : 0.75), auraPulse, 0.05);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ellipse(ctx, p.x, waterY, p.drawSize * 0.40, p.drawSize * 0.09, 'rgba(1,11,30,.28)');
+  if (options.atlas) reflection(ctx, options.atlas, 'boss', p, p.drawSize, waterY, clock, 0.16);
+  // Estela de imágenes fantasma mientras embiste.
+  if (p.phase === 'charge' && options.atlas) {
+    for (let i = 3; i >= 1; i--) {
+      const ghost = bossScreenPosition({ ...boss, phaseTime: Math.max(0, number(boss.phaseTime) - i * 0.05) }, layout, clock);
+      ctx.save();
+      ctx.globalAlpha = 0.16 * (4 - i) / 3;
+      ctx.translate(ghost.x, ghost.y); ctx.rotate(ghost.rotation); ctx.scale(ghost.mirror, 1);
+      atlasCell(ctx, options.atlas, 'boss', p.drawSize, { rgb: enraged ? '255,110,80' : '190,140,255', amount: 0.7 });
+      ctx.restore();
+    }
+  }
   if (vulnerable || blocked) {
     ctx.strokeStyle = color; ctx.lineWidth = blocked ? 2.2 : 3;
     ctx.globalAlpha = 0.8;
@@ -230,8 +291,9 @@ export function drawBoss(ctx, boss, layout = {}, options = {}) {
   ctx.translate(p.x, p.y); ctx.rotate(p.rotation);
   const breathe = 1 + Math.sin(clock * 4.5) * 0.015;
   ctx.scale(p.mirror * breathe * (1 + flash * 0.07), breathe * (1 - flash * 0.08));
-  if (flash) { ctx.shadowColor = '#fff3b7'; ctx.shadowBlur = 18 * flash; }
-  if (!atlasCell(ctx, options.atlas, 'boss', p.drawSize)) fallbackBug(ctx, 'boss', p.drawSize, clock);
+  const tint = flash > 0 ? { rgb: '255,246,205', amount: flash * 0.8 }
+    : enraged ? { rgb: '255,60,40', amount: 0.14 + 0.08 * Math.sin(clock * 9) } : null;
+  if (!atlasCell(ctx, options.atlas, 'boss', p.drawSize, tint)) fallbackBug(ctx, 'boss', p.drawSize, clock);
   ctx.restore();
 
   if (vulnerable) {

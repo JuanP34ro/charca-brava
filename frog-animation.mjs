@@ -8,6 +8,8 @@
  * follow each torso and the actual feet, including the raised jump drawing.
  * Override priority: super > hurt on this side > stroke > evolution > idle.
  */
+import { drawTinted } from './fx.mjs';
+
 export const ATTACK_DURATION = 0.52;
 export const HURT_DURATION = 0.60;
 export const SUPER_DURATION = 0.85;
@@ -223,17 +225,40 @@ export function drawFrogTeam(ctx, layout, activity = {}, spriteSheet, fallbackSp
   const cellHeight = dimensions.height / 2;
   // The moving character draws last at the small central overlap.
   poses.sort((a, b) => Number(a.action !== 'idle') - Number(b.action !== 'idle'));
-  for (const pose of poses) {
+  const drawPose = (pose, tint) => {
     ctx.save();
     ctx.translate(pose.x, pose.y);
     ctx.rotate(pose.rotation);
     ctx.scale(pose.mirror * pose.scaleX, pose.scaleY);
-    ctx.drawImage(spriteSheet,
-      (pose.frame % 4) * cellWidth, Math.floor(pose.frame / 4) * cellHeight,
-      cellWidth, cellHeight,
-      -pose.anchorX * pose.drawSize, -pose.anchorY * pose.drawSize,
-      pose.drawSize, pose.drawSize);
+    const sx = (pose.frame % 4) * cellWidth, sy = Math.floor(pose.frame / 4) * cellHeight;
+    const dx = -pose.anchorX * pose.drawSize, dy = -pose.anchorY * pose.drawSize;
+    if (tint) drawTinted(ctx, spriteSheet, sx, sy, cellWidth, cellHeight, dx, dy, pose.drawSize, pose.drawSize, tint.rgb, tint.amount);
+    else ctx.drawImage(spriteSheet, sx, sy, cellWidth, cellHeight, dx, dy, pose.drawSize, pose.drawSize);
     ctx.restore();
+  };
+  for (const pose of poses) {
+    const remaining = pose.side === 'right' ? activity.attackRight : activity.attackLeft;
+    // Estela del espadazo: dos fantasmas verdes del instante anterior.
+    if (pose.action === 'attack' && ['strike', 'followthrough'].includes(attackPose(remaining).phase)) {
+      for (const [lag, alpha] of [[0.07, 0.16], [0.035, 0.26]]) {
+        const ghost = computeFrogPose(pose.side, layout, {
+          ...activity, [pose.side === 'right' ? 'attackRight' : 'attackLeft']: Math.min(ATTACK_DURATION, remaining + lag)
+        });
+        ctx.save(); ctx.globalAlpha *= alpha; ctx.globalCompositeOperation = 'lighter';
+        drawPose(ghost, null);
+        ctx.restore();
+      }
+    }
+    let tint = null;
+    if (pose.action === 'hurt') {
+      const remainingHurt = pose.side === 'right' ? activity.hurtRight : activity.hurtLeft;
+      tint = { rgb: '255,80,70', amount: 0.55 * clamp(finite(remainingHurt) / HURT_DURATION, 0, 1) * (0.6 + 0.4 * Math.sin(finite(activity.clock) * 40)) };
+    } else if (pose.action === 'super') {
+      tint = { rgb: '170,255,235', amount: 0.35 * Math.sin(Math.PI * clamp(elapsed(activity.super, SUPER_DURATION) / SUPER_DURATION, 0, 1)) };
+    } else if (finite(activity.flash) > 0) {
+      tint = { rgb: '230,255,170', amount: clamp(finite(activity.flash), 0, 1) * 0.5 };
+    }
+    drawPose(pose, tint);
   }
   return true;
 }

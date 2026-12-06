@@ -1,7 +1,9 @@
-import { GameModel, DIFFICULTIES, POWER_NAMES, WAVE_NAMES, WAVE_SECONDS, ROUND_SECONDS, UPGRADES } from './core.mjs?v=adventure-4';
+import { GameModel, DIFFICULTIES, POWER_NAMES, WAVE_NAMES, WAVE_SECONDS, ROUND_SECONDS, UPGRADES } from './core.mjs?v=adventure-5';
 import { drawFrogTeam, ATTACK_DURATION, HURT_DURATION, SUPER_DURATION, POWER_DURATION } from './frog-animation.mjs';
 import { enemyScreenPosition, drawCombatEnemy, bossScreenPosition, drawBoss, drawArenaAccents } from './combat-visuals.mjs';
 import { icon, PERK_ICONS, MEDALS, readProfile, recordRun } from './profile.mjs';
+import { Effects, drawGlow } from './fx.mjs';
+import { Ambient } from './ambient.mjs';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game-canvas');
@@ -21,17 +23,19 @@ let profile = readProfile();
 best = Math.max(best, profile.best);
 let soundOn = store.get('sound', 'true') !== 'false';
 let audio = null;
-let noiseBuffer = null;
+let noiseBuffer = null, thunderBuffer = null;
 let width = 1, height = 1, dpr = 1;
 let clock = 0, lastFrame = 0, previousState = '', previousLives = -1;
 let toastTime = 0, lastMissTip = -10;
 let chapterTime = 0, lastWaspTip = -10, lastPerks = '', infoOpen = null;
 let musicStep = 0, nextMusic = 0;
-let shake = 0;
-const timers = { hurt: 0, hurtLeft: 0, hurtRight: 0, super: 0, power: 0, wink: 0, left: 0, right: 0, perfect: 0, victory: 0, shield: 0 };
+let shake = 0, shownScore = 0, shownWave = 0;
+const timers = { hurt: 0, hurtLeft: 0, hurtRight: 0, super: 0, power: 0, wink: 0, left: 0, right: 0, perfect: 0, victory: 0, shield: 0, glow: 0 };
 const freshTimers = new Set();
 function triggerTimer(name, duration) { timers[name] = duration; freshTimers.add(name); }
-const particles = [], popups = [], slashes = [], rings = [], fallen = [];
+const fx = new Effects(), ambient = new Ambient();
+const fallen = [];
+let hitStop = 0;
 const pointerHolds = new Map(), keyHolds = new Set();
 const repeatTimers = { left: 0, right: 0 };
 function clearHolds() { pointerHolds.clear(); keyHolds.clear(); repeatTimers.left = repeatTimers.right = 0; }
@@ -86,6 +90,15 @@ function enemyPosition(enemy, layout = scene()) {
 function text(id, value) {
   const node = $(id);
   if (node && node.textContent !== String(value)) node.textContent = String(value);
+}
+
+/** Pequeño «salto» de un elemento del HUD (desactivado con «Reducir movimiento»). */
+function bump(id, strength = 1, color) {
+  const node = typeof id === 'string' ? $(id) : id;
+  if (!node?.animate || reducedMotion?.matches) return;
+  const from = { transform: `scale(${1 + 0.22 * strength})` };
+  if (color) from.color = color;
+  node.animate([from, { transform: 'scale(1)' }], { duration: 260 + strength * 60, easing: 'cubic-bezier(.2,.9,.3,1.25)' });
 }
 
 function setSoundUI() {
@@ -145,6 +158,20 @@ function sound(kind) {
     tone(155, 78, 0.24, 0.075, 'triangle', 0.22);
   } else if (kind === 'ready') {
     tone(523, 523, 0.12, 0.045); tone(784, 784, 0.18, 0.045, 'triangle', 0.12);
+  } else if (kind === 'thunder') {
+    if (!thunderBuffer) {
+      thunderBuffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * 1.8), audio.sampleRate);
+      const data = thunderBuffer.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < data.length; i++) { last = last * 0.96 + (Math.random() * 2 - 1) * 0.04; data[i] = last * 6; }
+    }
+    const source = audio.createBufferSource(), gain = audio.createGain(), filter = audio.createBiquadFilter();
+    const t = audio.currentTime + 0.12;
+    source.buffer = thunderBuffer; filter.type = 'lowpass'; filter.frequency.setValueAtTime(420, t);
+    filter.frequency.exponentialRampToValueAtTime(90, t + 1.5);
+    gain.gain.setValueAtTime(0.0001, t); gain.gain.exponentialRampToValueAtTime(0.11, t + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+    source.connect(filter); filter.connect(gain); gain.connect(audio.destination); source.start(t);
   } else if (kind === 'power' || kind === 'win') {
     [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.18, 0.045, 'triangle', i * 0.09));
   }
@@ -217,6 +244,7 @@ function renderUpgrades(options) {
   $('upgrade-options').replaceChildren();
   for (const [index, upgrade] of options.entries()) {
     const button = document.createElement('button'); button.type = 'button'; button.className = 'upgrade-option';
+    button.style.setProperty('--i', index);
     button.dataset.upgrade = upgrade.id;
     button.innerHTML = `<span class="upgrade-icon">${icon(PERK_ICONS[upgrade.id])}</span><kbd class="upgrade-key">${index + 1}</kbd>`;
     const title = document.createElement('h3'); title.textContent = upgrade.name;
@@ -248,19 +276,6 @@ function toast(message, duration = 2.1) {
   toastTime = duration;
 }
 
-function addPopup(value, x, y, color = '#faffc2', size = 21) {
-  popups.push({ value, x, y, vy: -32, life: 0.95, total: 0.95, color, size });
-}
-
-function burst(x, y, count = 12, color = '#d7ff70') {
-  for (let i = 0; i < count; i++) {
-    const angle = Math.random() * Math.PI * 2, speed = 40 + Math.random() * 125;
-    particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-      size: 2 + Math.random() * 3, life: 0.35 + Math.random() * 0.4, color });
-  }
-  if (particles.length > 200) particles.splice(0, particles.length - 200);
-}
-
 const waveNotes = [
   'Toca para atacar. Mantén para encadenar golpes.',
   'Escarabajos: dos golpes. El brillo turquesa da perfectos.',
@@ -270,27 +285,51 @@ const waveNotes = [
   'Don Zumbón ya os está escuchando…'
 ];
 
+function moving() { return !reducedMotion?.matches; }
+function kick(amount) { if (moving()) fx.kick(amount); }
+function freeze(seconds) { hitStop = Math.max(hitStop, seconds); }
+
 function handleEvents() {
   const layout = scene();
+  const floor = layout.y + layout.size * 0.26;
+  let croakSum = null;
   for (const event of game.drainEvents()) {
     switch (event.type) {
       case 'wave':
         chapter('OLEADA ' + event.wave + ' / 6', event.name || WAVE_NAMES[event.wave - 1]);
         toast(waveNotes[event.wave - 1], event.wave === 1 ? 3.5 : 2.4);
-        if (event.wave > 1) sound('ready');
+        if (event.wave > 1) { sound('ready'); fx.ripple(layout.x, floor, { radius: layout.size * 0.9, life: 1.2, rgb: '210,255,150', width: 2.5 }); }
         break;
       case 'attack':
         triggerTimer(event.side, ATTACK_DURATION);
-        slashes.push({ side: event.side, life: 0.30, total: 0.30 });
+        fx.slash(event.side, { power: game.powerLevel });
         sound('swing');
         break;
       case 'kill': {
         const p = enemyPosition(event.enemy, layout);
-        fallen.push({enemy:{...event.enemy,hitFlash:0},x:p.x,y:p.y,dx:0,dy:0,vx:(event.enemy.side==='left'?-1:1)*(95+Math.random()*65),vy:-100-Math.random()*60,rotation:0,spin:(Math.random()-.5)*8,life:.60,total:.60});
+        const sign = event.enemy.side === 'left' ? -1 : 1;
+        fallen.push({ enemy: { ...event.enemy, hitFlash: 0.15 }, x: p.x, y: p.y, dx: 0, dy: 0,
+          vx: sign * (95 + Math.random() * 65), vy: -120 - Math.random() * 70,
+          rotation: 0, spin: (Math.random() - .5) * 9, life: .68, total: .68 });
         if (fallen.length > 18) fallen.shift();
-        burst(p.x, p.y, event.enemy.type === 'beetle' ? 16 : 11, event.superAttack ? '#87f5ed' : '#dcff82');
-        addPopup('+' + event.points, p.x, p.y - 20, '#e8ffa6', 19);
-        if (!event.superAttack) sound('hit');
+        if (event.superAttack) {
+          croakSum = (croakSum || 0) + event.points;
+          fx.impact(p.x, p.y, { rgb: '150,255,240', size: 34 });
+          fx.glows(p.x, p.y, { count: 6, rgb: '135,245,237' });
+        } else {
+          fx.impact(p.x, p.y, { rgb: event.enemy.type === 'wasp' ? '255,225,140' : '245,255,200', size: 40 + game.powerLevel * 6 });
+          fx.sparks(p.x, p.y, { count: event.enemy.type === 'beetle' ? 14 : 10, dir: sign > 0 ? 0 : Math.PI, spread: 2.2,
+            rgb: game.powerLevel === 3 ? '255,230,140' : '225,255,140' });
+          fx.glows(p.x, p.y, { count: 5, rgb: '215,255,130' });
+          fx.popup('+' + event.points, p.x, p.y - 24, { color: '#e8ffa6', size: 19 });
+          sound('hit');
+        }
+        if (event.combo > 0 && event.combo % 5 === 0 && event.combo <= 15) {
+          const multiplier = 1 + event.combo / 5;
+          fx.popup('×' + multiplier + '!', layout.x, layout.y - layout.size * 0.52, { color: '#ffd86b', size: 30 + multiplier * 3, life: 1.1 });
+          fx.glows(layout.x, layout.y - layout.size * 0.5, { count: 12, rgb: '255,214,107' });
+          kick(0.35); bump('multiplier-value', 1.5);
+        }
         if (event.combo > 0 && event.combo % 10 === 0) {
           timers.wink = 0.65;
           toast('RACHA ' + event.combo + ' · ¡Menudos bíceps!', 1.6);
@@ -299,7 +338,10 @@ function handleEvents() {
       }
       case 'armoredHit': {
         const p = enemyPosition(event.enemy, layout);
-        addPopup('¡CLONC!', p.x, p.y - 17, '#ffdc9b', 17); sound('armor');
+        fx.impact(p.x, p.y, { rgb: '255,210,150', size: 30 });
+        fx.sparks(p.x, p.y, { count: 9, rgb: '255,220,160', speed: [160, 320], width: 1.6 });
+        fx.popup('¡CLONC!', p.x, p.y - 22, { color: '#ffdc9b', size: 17 });
+        sound('armor');
         break;
       }
       case 'miss':
@@ -308,31 +350,47 @@ function handleEvents() {
           lastMissTip = game.elapsed;
         }
         break;
-      case 'damage':
+      case 'damage': {
         triggerTimer('hurt', HURT_DURATION);
         triggerTimer(event.side === 'left' ? 'hurtLeft' : 'hurtRight', HURT_DURATION);
-        shake = 7; sound('damage');
-        addPopup('¡AY, MI CHARCA!', layout.x, layout.y - layout.size * 0.38, '#ffb1a6', 18);
+        shake = 8; sound('damage');
+        fx.screenFlash('255,60,50', 0.22);
+        const x = layout.x + (event.side === 'left' ? -1 : 1) * layout.size * 0.2;
+        fx.sparks(x, layout.y, { count: 10, rgb: '255,140,120', speed: [90, 240] });
+        fx.popup('¡AY, MI CHARCA!', layout.x, layout.y - layout.size * 0.42, { color: '#ffb1a6', size: 19 });
         break;
+      }
       case 'power':
-        triggerTimer('power', POWER_DURATION); timers.wink = 0.85;
-        rings.push({ x: layout.x, y: layout.y + 25, life: 0.8, total: 0.8, color: '#d9ff6e' });
+        triggerTimer('power', POWER_DURATION); triggerTimer('glow', 0.6); timers.wink = 0.85;
+        fx.shock(layout.x, layout.y + 25, { radius: layout.size * 1.5, rgb: '217,255,110', life: 0.85, width: 16 });
+        fx.glows(layout.x, layout.y, { count: 26, rgb: '217,255,110', speed: [60, 220] });
+        fx.screenFlash('220,255,150', 0.2); kick(0.5);
         toast('¡EVOLUCIÓN! · ' + event.name, 2.4); sound('power');
         break;
       case 'charged':
         toast('SUPERCROAC LISTO · ¡Que tiemble la charca!', 2.0); sound('ready');
+        fx.glows(layout.x, layout.y + layout.size * 0.1, { count: 16, rgb: '220,255,120', gravity: -40 });
         break;
-      case 'croak':
-        triggerTimer('super', SUPER_DURATION); shake = 5; sound('croak');
-        rings.push({ x: layout.x, y: layout.y + 20, life: 1.0, total: 1.0, color: '#8ffff1' });
-        addPopup('¡CROOOAC!', layout.x, layout.y - layout.size * 0.32, '#c7ffb0', 31);
-        burst(layout.x, layout.y, 30, '#aaffdc');
+      case 'croak': {
+        triggerTimer('super', SUPER_DURATION); shake = 6; sound('croak');
+        croakSum = croakSum || 0;
+        fx.shock(layout.x, layout.y + 20, { radius: Math.max(width, height) * 0.95, life: 1.0, width: 34 });
+        fx.shock(layout.x, layout.y + 20, { radius: Math.max(width, height) * 0.6, life: 0.7, width: 14, rgb: '220,255,150' });
+        for (let i = 0; i < 3; i++) fx.ripple(layout.x, floor, { radius: layout.size * (0.9 + i * 0.45), life: 1 + i * 0.25, width: 3, alpha: 0.6 });
+        fx.screenFlash('200,255,245', 0.45); kick(1);
+        fx.glows(layout.x, layout.y, { count: 30, rgb: '150,255,225', speed: [80, 300] });
+        fx.popup('¡CROOOAC!', layout.x, layout.y - layout.size * 0.36, { color: '#c7ffb0', size: 34, life: 1.2, stack: false });
         break;
+      }
       case 'perfect': {
         const x = layout.x + (event.side === 'left' ? -1 : 1) * layout.size * .26;
         triggerTimer('perfect', .25); shake = Math.max(shake, 2.5);
-        addPopup('¡PERFECTO!', x, layout.y - layout.size * .32, '#a9fff1', 21);
-        burst(x, layout.y, 13, '#83ffeb'); sound('perfect');
+        const last = fx.slashes[fx.slashes.length - 1];
+        if (last && last.side === event.side) last.perfect = true;
+        fx.popup('¡PERFECTO!', x, layout.y - layout.size * .34, { color: '#a9fff1', size: 22 });
+        fx.sparks(x, layout.y, { count: 14, rgb: '140,255,235', speed: [180, 420] });
+        fx.impact(x, layout.y, { rgb: '170,255,240', size: 58, life: 0.24 });
+        freeze(0.05); kick(0.45); sound('perfect');
         break;
       }
       case 'waspWarning':
@@ -344,46 +402,66 @@ function handleEvents() {
         toastTime = chapterTime = 0; sound('power');
         break;
       case 'upgradeChosen':
-        renderPerks(); triggerTimer('power', POWER_DURATION);
-        burst(layout.x, layout.y, 25, '#d7ff70');
+        renderPerks(); triggerTimer('power', POWER_DURATION); triggerTimer('glow', 0.6);
+        fx.glows(layout.x, layout.y, { count: 28, rgb: '215,255,112', speed: [60, 240] });
+        fx.shock(layout.x, layout.y + 20, { radius: layout.size * 1.2, rgb: '215,255,112', life: 0.7, width: 12 });
         toast('¡' + event.upgrade.name + '!', 1.7); sound('power');
         break;
       case 'shield':
         triggerTimer('shield', .55); sound('shield');
-        addPopup('¡ESCUDO!', layout.x, layout.y - layout.size * .3, '#9ff8ed', 22);
-        rings.push({x:layout.x,y:layout.y,life:.6,total:.6,color:'#81ffec'});
+        fx.popup('¡ESCUDO!', layout.x, layout.y - layout.size * .34, { color: '#9ff8ed', size: 22 });
+        fx.shock(layout.x, layout.y, { radius: layout.size * 0.9, rgb: '129,255,236', life: 0.6, width: 10, aspect: 0.8 });
+        fx.sparks(layout.x, layout.y, { count: 12, rgb: '160,255,240' });
         break;
       case 'bossStart':
         fallen.length = 0;
         chapter('DUELO FINAL', 'DON ZUMBÓN', 2.1);
         toast('Supercroac cargado y un corazón extra. ¡A por él!', 3.0);
-        sound('boss'); shake = 5;
+        sound('boss'); sound('thunder'); shake = 6;
+        ambient.strike(); fx.screenFlash('190,140,255', 0.4);
         break;
       case 'bossPhase':
-        if (event.phase === 'vulnerable') sound('ready');
+        if (event.phase === 'vulnerable') {
+          sound('ready');
+          const p = bossScreenPosition(game.boss, layout, clock);
+          fx.ripple(p.x, p.lowY + p.drawSize * 0.42, { radius: p.drawSize * 0.8, rgb: '255,220,130', life: 0.7, width: 2.5 });
+        }
         break;
       case 'bossHit': {
         const p = bossScreenPosition(game.boss, layout, clock);
-        burst(p.x, p.y, 12, '#ffc978'); addPopup('−' + event.damage, p.x, p.y - 20, '#fff3bb', 26);
-        shake = Math.max(shake, event.superAttack ? 6 : 3); sound('armor');
+        fx.impact(p.x, p.y, { rgb: event.superAttack ? '150,255,240' : '255,225,140', size: 72, life: 0.24 });
+        fx.sparks(p.x, p.y, { count: 16, rgb: '255,215,140', speed: [180, 420], dir: p.side < 0 ? Math.PI : 0, spread: 2.6 });
+        fx.popup('−' + event.damage, p.x, p.y - p.drawSize * 0.45, { color: '#fff3bb', size: 28 });
+        shake = Math.max(shake, event.superAttack ? 6 : 3); freeze(0.06); kick(0.55); sound('armor');
         break;
       }
-      case 'bossRage':
+      case 'bossRage': {
         chapter('¡FASE 2!', 'DON ZUMBÓN SE ENFADA', 1.6);
         toast('Ahora ataca más rápido. ¡Atentas al destello!', 2.2);
-        sound('boss'); shake = Math.max(shake, 6);
-        rings.push({ x: layout.x, y: layout.y, life: .9, total: .9, color: '#ff8f78' });
+        sound('boss'); sound('thunder'); shake = Math.max(shake, 7);
+        const p = bossScreenPosition(game.boss, layout, clock);
+        fx.shock(p.x, p.y, { radius: Math.max(width, height) * 0.8, rgb: '255,110,80', life: 0.9, width: 24 });
+        fx.screenFlash('255,70,50', 0.35); ambient.strike(); kick(0.8);
         break;
+      }
       case 'bossBlocked':
-        addPopup('¡BLOQUEADO!', layout.x, layout.y - layout.size * .37, '#9bffdf', 22);
+        if (!game.boss || game.boss.hp <= 0) break;
+        fx.popup('¡BLOQUEADO!', layout.x, layout.y - layout.size * .42, { color: '#9bffdf', size: 22 });
+        fx.shock(layout.x, layout.y, { radius: layout.size * 0.7, rgb: '150,255,223', life: 0.45, width: 8, aspect: 0.8 });
         sound('shield');
         break;
-      case 'bossDefeated':
+      case 'bossDefeated': {
         triggerTimer('victory', 2.5); triggerTimer('super', SUPER_DURATION);
-        burst(layout.x, layout.y - 30, 95, '#ffd878');
-        rings.push({x:layout.x,y:layout.y,life:1.3,total:1.3,color:'#ffebad'});
-        addPopup('¡LA CHARCA SE RESPETA!', layout.x, layout.y - layout.size * .45, '#fff2a1', Math.min(28,width*.061));
+        const p = game.boss ? bossScreenPosition({ ...game.boss, phase: 'vulnerable' }, layout, clock) : layout;
+        fx.impact(p.x, p.y, { rgb: '255,240,190', size: 170, life: 0.5 });
+        fx.sparks(p.x, p.y, { count: 40, rgb: '255,220,150', speed: [200, 620], life: [0.4, 0.8], width: 3 });
+        fx.glows(p.x, p.y, { count: 30, rgb: '190,130,255', speed: [60, 280] });
+        fx.confetti(layout.x, layout.y - 20, 120, 1.1);
+        fx.shock(layout.x, layout.y, { radius: Math.max(width, height), rgb: '255,230,160', life: 1.2, width: 30 });
+        fx.screenFlash('255,245,215', 0.7); freeze(0.22); kick(1); shake = 8;
+        fx.popup('¡LA CHARCA SE RESPETA!', layout.x, layout.y - layout.size * .5, { color: '#fff2a1', size: Math.min(28, width * .061), life: 2, stack: false });
         break;
+      }
       case 'finish':
         clearHolds(); $('toast').classList.remove('show'); $('chapter-banner').classList.remove('show');
         toastTime = chapterTime = 0;
@@ -392,7 +470,27 @@ function handleEvents() {
         break;
     }
   }
+  // Un único total para el supercroac en lugar de una lluvia de números.
+  if (croakSum) fx.popup('+' + number.format(croakSum), layout.x, layout.y + layout.size * 0.34, { color: '#b8fff0', size: 26, life: 1.3, stack: false });
 }
+
+function countUp(node, target, delay = 0) {
+  if (!node) return;
+  const run = ++countUp.run;
+  if (reducedMotion?.matches || target <= 0) { node.textContent = number.format(target); return; }
+  node.textContent = '0';
+  const duration = Math.min(1400, 500 + target / 15);
+  let start = 0;
+  const tick = now => {
+    if (run !== countUp.run) return;
+    if (!start) start = now + delay;
+    const t = clamp((now - start) / duration, 0, 1);
+    node.textContent = number.format(Math.round(target * (1 - (1 - t) ** 3)));
+    if (t < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+countUp.run = 0;
 
 function finishUI(event) {
   const oldBest = best;
@@ -407,7 +505,7 @@ function finishUI(event) {
   text('result-rank', 'RANGO ' + event.rank + ' · ' + event.medal + ' · ' + DIFFICULTIES[event.difficulty].name);
   const stars = event.rank==='S'?3:event.rank==='A'?2:event.rank==='B'?1:0;
   $('result-medal').innerHTML = [0,1,2].map(n=>icon('star',n<stars?'':'class="empty"')).join('');
-  text('result-score', number.format(event.score));
+  countUp($('result-score'), event.score, event.outcome === 'won' ? 1500 : 700);
   text('result-best', number.format(best));
   text('result-kills', event.kills);
   text('result-perfects', event.perfects);
@@ -438,11 +536,15 @@ function syncUI() {
     previousState = game.state;
   }
   document.body.dataset.stage = game.stage;
+  document.body.dataset.danger = String(['playing', 'paused'].includes(game.state) && game.lives === 1);
+  if (game.score > shownScore && game.state === 'playing') bump('score-value', Math.min(1.2, 0.5 + (game.score - shownScore) / 600), '#f4ffb6');
+  shownScore = game.score;
   text('score-value', number.format(game.score));
   text('best-value', number.format(best));
   const seconds = Math.ceil(game.time);
   text('time-value', Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'));
   text('time-label', game.stage === 'boss' ? 'DUELO' : 'AL JEFE');
+  if (game.wave !== shownWave) { if (shownWave && game.state === 'playing') bump('wave-value', 1.6, '#ffffff'); shownWave = game.wave; }
   text('wave-value', game.stage === 'boss' ? 'FINAL' : game.wave + ' / 6');
   text('wave-label', game.stage === 'boss' ? 'DUELO' : 'OLEADA');
   text('combo-value', game.combo);
@@ -479,6 +581,16 @@ function syncUI() {
     $('hearts').innerHTML = Array.from({ length: game.maxLives }, (_, i) =>
       '<span class="heart ' + (i < game.lives ? 'is-full' : 'is-empty') + '" aria-hidden="true">♥</span>').join('');
     $('hearts').setAttribute('aria-label', game.lives + (game.lives === 1 ? ' vida' : ' vidas'));
+    const hearts = $('hearts').children;
+    if (previousLives > game.lives && hearts[game.lives]?.animate && !reducedMotion?.matches) {
+      hearts[game.lives].animate([
+        { transform: 'scale(1.7) rotate(-14deg)', opacity: 1, color: '#ff4f45' },
+        { transform: 'scale(.8) translateY(6px) rotate(8deg)', opacity: .5, offset: .6 },
+        { transform: 'scale(1)', opacity: .24 }
+      ], { duration: 650, easing: 'ease-out' });
+    } else if (previousLives >= 0 && game.lives > previousLives) {
+      for (let i = previousLives; i < game.lives; i++) bump(hearts[i], 2, '#fff');
+    }
     previousLives = game.lives;
   }
   const bossVisible = Boolean(game.boss && ['playing','paused'].includes(game.state));
@@ -490,6 +602,7 @@ function syncUI() {
     $('boss-hud').dataset.enraged = String(Boolean(boss.enraged));
     text('boss-health-text', boss.hp + ' / ' + boss.maxHp);
     $('boss-health-fill').style.width = boss.hp / boss.maxHp * 100 + '%';
+    $('boss-health-ghost').style.width = boss.hp / boss.maxHp * 100 + '%';
     const side = boss.side === 'left' ? 'IZQUIERDA' : 'DERECHA';
     text('boss-instruction', boss.blocked ? '¡BLOQUEADO! Prepara la siguiente defensa.'
       : boss.phase === 'vulnerable' ? side + ' · ¡Dos golpes! ' + boss.phaseHits + '/2'
@@ -502,7 +615,7 @@ function syncUI() {
 function start() {
   closeInfo(); clearHolds();
   ensureAudio();
-  particles.length = popups.length = slashes.length = rings.length = fallen.length = 0;
+  fx.clear(); fallen.length = 0; hitStop = 0;
   for (const key of Object.keys(timers)) timers[key] = 0;
   freshTimers.clear();
   shake = 0; lastMissTip = lastWaspTip = -10; musicStep = 0; nextMusic = 0;
@@ -531,7 +644,7 @@ function pause() {
 
 function goMenu() {
   closeInfo(); clearHolds(); game.menu();
-  particles.length = popups.length = slashes.length = rings.length = fallen.length = 0;
+  fx.clear(); fallen.length = 0; hitStop = 0;
   for (const key of Object.keys(timers)) timers[key] = 0;
   freshTimers.clear(); shake = 0; toastTime = chapterTime = 0;
   $('toast').classList.remove('show'); $('chapter-banner').classList.remove('show'); syncUI();
@@ -624,51 +737,14 @@ document.addEventListener('visibilitychange', () => {
   lastFrame = 0;
 });
 
-function ellipse(x, y, rx, ry, fill) {
-  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill();
-}
-
-function cover(image) {
-  const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
-  ctx.drawImage(image, (width - image.naturalWidth * scale) / 2, (height - image.naturalHeight * scale) / 2,
-    image.naturalWidth * scale, image.naturalHeight * scale);
-}
-
 function drawBackground() {
-  const gradient = ctx.createLinearGradient(0, 0, width * 0.3, height);
-  gradient.addColorStop(0, '#071c26'); gradient.addColorStop(0.55, '#164840'); gradient.addColorStop(1, '#071f27');
-  ctx.fillStyle = gradient; ctx.fillRect(0, 0, width, height);
-  if (sprites.pond) { ctx.save(); ctx.globalAlpha = 0.95; cover(sprites.pond); ctx.restore(); }
-  if (game.stage === 'boss') {
-    ctx.fillStyle = game.boss?.enraged ? 'rgba(92,14,36,' + (.22 + Math.sin(clock * 3) * .04) + ')' : 'rgba(63,12,74,.19)';
-    ctx.fillRect(0,0,width,height);
-  } else if (game.wave >= 4 && game.state !== 'menu') {
-    ctx.fillStyle = 'rgba(14,32,63,.12)'; ctx.fillRect(0,0,width,height);
-    ctx.strokeStyle = 'rgba(166,230,224,.13)'; ctx.lineWidth = 1;
-    for (let i=0;i<24;i++) { const x=(i*127.3+clock*38)%width,y=(i*73+clock*210)%height; ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-3,y+13);ctx.stroke(); }
-  }
-  const shade = ctx.createLinearGradient(0, 0, 0, height);
-  shade.addColorStop(0, 'rgba(0,12,22,.58)'); shade.addColorStop(0.35, 'rgba(0,16,24,.04)');
-  shade.addColorStop(0.62, 'rgba(0,17,25,.03)'); shade.addColorStop(1, 'rgba(0,11,21,.66)');
-  ctx.fillStyle = shade; ctx.fillRect(0, 0, width, height);
-  // Quiet, deterministic fireflies and pond rings keep the scene alive.
-  for (let i = 0; i < 19; i++) {
-    const x = ((i * 197.41 + 28) % Math.max(width, 1)) + Math.sin(clock * 0.45 + i) * 9;
-    const y = height * (0.18 + ((i * 0.117) % 0.60)) + Math.cos(clock * 0.36 + i * 2) * 7;
-    const alpha = 0.24 + 0.22 * Math.sin(clock * 1.8 + i * 1.4);
-    ctx.save(); ctx.globalAlpha = alpha; ctx.shadowColor = '#e5ff83'; ctx.shadowBlur = 10;
-    ellipse(x, y, 1.8, 1.8, '#ebff9b'); ctx.restore();
-  }
-  for (let i = 0; i < 5; i++) {
-    const phase = (clock * 0.14 + i * 0.24) % 1;
-    const x = width * (0.12 + ((i * 0.23) % 0.78)), y = height * (0.48 + ((i * 0.13) % 0.30));
-    ctx.beginPath(); ctx.ellipse(x, y, 12 + phase * 38, 4 + phase * 12, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(165,240,205,' + ((1 - phase) * 0.08) + ')'; ctx.lineWidth = 1; ctx.stroke();
-  }
+  ambient.prepare(width, height, dpr, sprites.pond);
+  ambient.drawBase(ctx, { clock, phase: game.state === 'menu' ? 'menu' : game.stage });
+  ambient.drawFireflies(ctx, clock, Boolean(game.boss?.enraged && game.boss.hp > 0));
 }
 
-function drawEnemy(enemy, layout) {
-  drawCombatEnemy(ctx, enemy, layout, { clock, reach: game.reach, atlas: sprites.enemies });
+function drawEnemy(enemy, layout, reflect = true) {
+  drawCombatEnemy(ctx, enemy, layout, { clock, reach: game.reach, atlas: sprites.enemies, reflect });
 }
 
 function drawFrogs(layout) {
@@ -676,109 +752,146 @@ function drawFrogs(layout) {
   ctx.save();
   ctx.globalAlpha = game.invulnerability > 0 && Math.sin(game.elapsed * 36) > 0 ? 0.62 : 1;
   if (timers.power > 0 || game.powerLevel > 1 && !menu) {
-    const glow = ctx.createRadialGradient(layout.x, layout.y, 5, layout.x, layout.y, layout.size * 0.48);
-    glow.addColorStop(0, 'rgba(213,255,95,.12)'); glow.addColorStop(1, 'rgba(213,255,95,0)');
-    ctx.fillStyle = glow; ctx.fillRect(layout.x - layout.size / 2, layout.y - layout.size / 2, layout.size, layout.size);
+    // Aura bajo las ranas: más intensa en cada evolución.
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const rgb = game.powerLevel === 3 ? '255,215,110' : '213,255,95';
+    drawGlow(ctx, rgb, layout.x, layout.y + layout.size * 0.12, layout.size * 0.62,
+      (game.powerLevel === 3 ? 0.2 : 0.13) + (timers.power > 0 ? 0.2 : 0) + Math.sin(clock * 2.4) * 0.03, 0.02);
+    ctx.restore();
   }
   drawFrogTeam(ctx, layout, {
     clock, state: game.state, powerLevel: game.powerLevel,
     attackLeft: timers.left, attackRight: timers.right,
     hurtLeft: timers.hurtLeft, hurtRight: timers.hurtRight,
-    super: timers.super, power: timers.power, wink: timers.wink
+    super: timers.super, power: timers.power, wink: timers.wink, flash: timers.glow * 1.6
   }, sprites.actions, sprites.guard);
   ctx.restore();
 }
 
-function drawEffects(layout) {
-  if (timers.perfect > 0) {
-    const glow = ctx.createRadialGradient(layout.x,layout.y,0,layout.x,layout.y,layout.size*.8);
-    glow.addColorStop(0,'rgba(124,255,225,'+(timers.perfect*.28)+')');glow.addColorStop(1,'rgba(124,255,225,0)');
-    ctx.fillStyle=glow;ctx.fillRect(0,0,width,height);
-  }
-  for (const ring of rings) {
-    const p = 1 - ring.life / ring.total, radius = layout.size * 0.18 + p * Math.max(width, height) * 0.76;
-    ctx.save(); ctx.globalAlpha = (1 - p) * 0.8; ctx.strokeStyle = ring.color;
-    ctx.lineWidth = 8 * (1 - p) + 1; ctx.shadowColor = ring.color; ctx.shadowBlur = 15;
-    ctx.beginPath(); ctx.ellipse(ring.x, ring.y, radius, radius * 0.6, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-  }
-  for (const slash of slashes) {
-    const p = 1 - slash.life / slash.total;
-    const sign = slash.side === 'left' ? -1 : 1;
-    const x = layout.x + sign * layout.size * 0.24, y = layout.y - layout.size * 0.05;
-    const radius = layout.size * 0.43 + p * 12;
-    const base = slash.side === 'left' ? Math.PI : 0;
-    ctx.save(); ctx.globalAlpha = Math.sin(p * Math.PI) * 0.95;
-    ctx.strokeStyle = '#eaffb5'; ctx.lineWidth = 8 * (1 - p) + 2; ctx.lineCap = 'round';
-    ctx.shadowColor = '#dfff81'; ctx.shadowBlur = 18;
-    ctx.beginPath(); ctx.arc(x, y, radius, base - 0.86, base + 0.86); ctx.stroke();
-    ctx.strokeStyle = '#fff4bd'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(x, y, radius - 14, base - 0.72, base + 0.72); ctx.stroke(); ctx.restore();
-  }
-  for (const p of particles) {
-    ctx.save(); ctx.globalAlpha = Math.min(1, p.life * 2.4);
-    if(timers.victory>0){ctx.translate(p.x,p.y);ctx.rotate(clock*4+p.vx);ctx.fillStyle=p.color;ctx.fillRect(-p.size,-p.size*.5,p.size*2,p.size);}
-    else ellipse(p.x, p.y, p.size, p.size, p.color);
-    ctx.restore();
-  }
-  for (const popup of popups) {
-    ctx.save(); ctx.globalAlpha = Math.min(1, popup.life * 2.6);
-    ctx.font = '900 ' + popup.size + 'px ui-rounded, system-ui, sans-serif';
-    ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#173b30'; ctx.lineWidth = 5;
-    ctx.strokeText(popup.value, popup.x, popup.y); ctx.fillStyle = popup.color; ctx.fillText(popup.value, popup.x, popup.y); ctx.restore();
-  }
-}
-
 function drawFallen(layout) {
   for (const f of fallen) {
-    const p = enemyPosition(f.enemy,layout);
-    ctx.save(); ctx.globalAlpha=clamp(f.life/f.total,0,1);
-    ctx.translate(f.x+f.dx,f.y+f.dy);ctx.rotate(f.rotation);ctx.translate(-p.x,-p.y);
-    drawEnemy(f.enemy,layout);ctx.restore();
+    const p = enemyPosition(f.enemy, layout);
+    f.enemy.hitFlash = 0.15 * clamp((f.life / f.total - 0.7) / 0.3, 0, 1);
+    ctx.save(); ctx.globalAlpha = clamp(f.life / f.total * 1.6, 0, 1);
+    ctx.translate(f.x + f.dx, f.y + f.dy); ctx.rotate(f.rotation);
+    const squash = 1 - (1 - f.life / f.total) * 0.35;
+    ctx.scale(squash, squash);
+    ctx.translate(-p.x, -p.y);
+    drawEnemy(f.enemy, layout, false); ctx.restore();
   }
 }
 
-function ageEffects(dt) {
-  for (const key of Object.keys(timers)) {
-    if (!freshTimers.has(key)) timers[key] = Math.max(0, timers[key] - dt);
+/** Brillo en el borde de la pantalla por donde llega el peligro. */
+function drawDanger(layout) {
+  if (!['playing', 'paused'].includes(game.state)) return;
+  for (const side of ['left', 'right']) {
+    let level = 0;
+    for (const e of game.enemies) {
+      if (e.side !== side) continue;
+      if (e.warning > 0) level = Math.max(level, 0.55 + 0.25 * Math.sin(clock * 16));
+      level = Math.max(level, clamp((e.progress - 0.78) / 0.18, 0, 1) * 0.8);
+    }
+    const boss = game.boss;
+    if (boss && boss.hp > 0 && boss.side === side && !boss.blocked && ['telegraph', 'charge'].includes(boss.phase)) {
+      level = Math.max(level, 0.35 + 0.25 * Math.sin(clock * 12));
+    }
+    if (level <= 0.02) continue;
+    const w = Math.min(90, width * 0.2), x0 = side === 'left' ? 0 : width;
+    const g = ctx.createLinearGradient(x0, 0, side === 'left' ? w : width - w, 0);
+    const rgb = boss && boss.side === side && game.stage === 'boss' ? '255,120,90' : '255,150,80';
+    g.addColorStop(0, `rgba(${rgb},${0.38 * level})`); g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(side === 'left' ? 0 : width - w, layout.top - 20, w, layout.bottom - layout.top + 60);
+  }
+}
+
+/** Emisión continua: brasas de racha, aura del jefe y chispas de supercroac cargado. */
+const emitters = { combo: 0, boss: 0, charged: 0 };
+function emitAmbient(dt, layout) {
+  if (game.state !== 'playing') return;
+  const pulse = (key, rate, fn) => { emitters[key] += dt * rate; while (emitters[key] >= 1) { emitters[key]--; fn(); } };
+  if (game.combo >= 10) {
+    const hot = game.combo >= 20;
+    pulse('combo', hot ? 16 : 8, () => fx.embers(layout.x + (Math.random() - 0.5) * layout.size * 0.7, layout.y + layout.size * 0.2,
+      { rgb: hot ? '255,185,90' : '215,255,110', spread: 10, size: hot ? [2.5, 4.5] : [2, 3.5] }));
+  }
+  if (game.boss && game.boss.hp > 0) {
+    const p = bossScreenPosition(game.boss, layout, clock);
+    pulse('boss', game.boss.enraged ? 18 : 9, () => fx.embers(p.x, p.y + p.drawSize * 0.15,
+      { rgb: game.boss.enraged ? '255,95,60' : '185,125,255', spread: p.drawSize * 0.32, rise: [25, 70] }));
+  }
+  if (game.energy >= 100) {
+    pulse('charged', 7, () => fx.embers(layout.x + (Math.random() - 0.5) * layout.size * 0.8, layout.y + layout.size * 0.24,
+      { rgb: '200,255,150', spread: 6, rise: [40, 90], size: [1.5, 3] }));
+  }
+}
+
+function landFallen(f) {
+  const x = f.x + f.dx, y = f.y + f.dy;
+  if (ambient.onPad(x, y)) {
+    fx.glows(x, y, { count: 6, rgb: '210,255,190', speed: [15, 60], size: [2, 4], gravity: -20 });
+  } else {
+    fx.drops(x, y, y + 6, 9);
+    fx.ripple(x, y + 6, { radius: 38, life: 0.8, width: 1.8 });
+  }
+}
+
+function ageEffects(dt, frozen) {
+  if (!frozen) {
+    for (const key of Object.keys(timers)) {
+      if (!freshTimers.has(key)) timers[key] = Math.max(0, timers[key] - dt);
+    }
+    for (let i = fallen.length - 1; i >= 0; i--) {
+      const f = fallen[i];
+      f.life -= dt; f.dx += f.vx * dt; f.dy += f.vy * dt; f.vy += 420 * dt; f.rotation += f.spin * dt;
+      if (f.life <= 0) { landFallen(f); fallen.splice(i, 1); }
+    }
   }
   shake = Math.max(0, shake - dt * 30);
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i]; p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 70 * dt;
-    if (p.life <= 0) particles.splice(i, 1);
-  }
-  for (let i = popups.length - 1; i >= 0; i--) {
-    popups[i].life -= dt; popups[i].y += popups[i].vy * dt;
-    if (popups[i].life <= 0) popups.splice(i, 1);
-  }
-  for (const list of [slashes, rings]) for (let i = list.length - 1; i >= 0; i--) {
-    list[i].life -= dt; if (list[i].life <= 0) list.splice(i, 1);
-  }
+  fx.update(dt);
   if (toastTime > 0) { toastTime -= dt; if (toastTime <= 0) $('toast')?.classList.remove('show'); }
   if (chapterTime > 0) { chapterTime -= dt; if(chapterTime<=0) $('chapter-banner').classList.remove('show'); }
-  for(let i=fallen.length-1;i>=0;i--){const f=fallen[i];f.life-=dt;f.dx+=f.vx*dt;f.dy+=f.vy*dt;f.vy+=380*dt;f.rotation+=f.spin*dt;if(f.life<=0)fallen.splice(i,1);}
 }
 
 function frame(timestamp) {
   const dt = lastFrame ? Math.min(0.25, Math.max(0, (timestamp - lastFrame) / 1000)) : 0;
   lastFrame = timestamp;
-  if (!['paused','upgrade'].includes(game.state) && !infoOpen) { clock += dt; ageEffects(dt); }
-  game.update(dt); handleEvents();
-  runHeldAttacks(dt); musicTick();
+  const running = !['paused','upgrade'].includes(game.state) && !infoOpen;
+  const frozen = hitStop > 0;
+  if (running) {
+    clock += dt;
+    ageEffects(dt, frozen);
+    const weather = ambient.update(dt, { phase: game.state === 'menu' ? 'menu' : game.stage, wave: game.wave, enraged: Boolean(game.boss?.enraged) });
+    if (weather === 'thunder') { sound('thunder'); if (moving()) shake = Math.max(shake, 2); }
+  }
+  if (frozen) hitStop = Math.max(0, hitStop - dt);
+  else { game.update(dt); handleEvents(); runHeldAttacks(dt); }
+  musicTick();
   syncUI();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawBackground();
   const layout = scene();
+  if (running) emitAmbient(dt, layout);
   ctx.save();
-  if (reducedMotion?.matches) shake = 0;
+  if (!moving()) shake = 0;
   if (shake > 0) ctx.translate(Math.sin(clock * 73) * shake, Math.cos(clock * 67) * shake * 0.55);
+  if (fx.punch > 0 && moving()) {
+    const s = 1 + fx.punch * 0.035;
+    ctx.translate(layout.x, layout.y); ctx.scale(s, s); ctx.translate(-layout.x, -layout.y);
+  }
+  fx.drawWater(ctx);
   drawArenaAccents(ctx,layout,{clock,phase:game.state==='menu'?'menu':game.stage,wave:game.wave,combo:game.combo,energy:game.energy,shield:game.shield,reach:game.reach,boss:game.boss});
   if (game.state !== 'menu') {
     drawFallen(layout);
     if(game.boss) drawBoss(ctx,game.boss,layout,{clock,atlas:sprites.enemies});
     for (const enemy of game.enemies) drawEnemy(enemy, layout);
   }
-  drawFrogs(layout); drawEffects(layout);
+  drawFrogs(layout);
+  fx.draw(ctx, layout);
   ctx.restore();
+  ambient.drawWeather(ctx, clock, !moving());
+  drawDanger(layout);
+  fx.drawFlash(ctx, width, height, !moving());
   freshTimers.clear();
   requestAnimationFrame(frame);
 }

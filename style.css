@@ -270,3 +270,75 @@ body[data-state="lost"] #result-screen{animation:result-reveal .35s both}
 @media(max-height:740px) and (orientation:portrait){.difficulty-picker button{min-height:32px}.difficulty-note{margin-bottom:8px;font-size:.7rem}}
 @media(max-height:650px) and (orientation:portrait){.difficulty-note{display:none}}
 @media(max-height:500px) and (orientation:landscape){.difficulty-picker button{min-height:30px;font-size:.72rem}.difficulty-note{display:none}}
+/* ───────── Pulido gráfico (v5) ───────── */
+/* Título: flota y un brillo recorre «BRAVA». */
+@keyframes title-float{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(-2.2deg) translateY(-5px)}}
+@keyframes title-shine{0%,62%{background-position:160% 0}100%{background-position:-60% 0}}
+h1{animation:title-float 5.5s ease-in-out infinite}
+h1 strong{background:linear-gradient(100deg,var(--lime) 0%,var(--lime) 40%,#fbffe0 50%,var(--lime) 60%,var(--lime) 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 5px 0 rgba(5,27,33,.8));animation:title-shine 4.8s ease-in-out infinite}
+.menu-tagline{text-shadow:0 2px 10px rgba(2,18,24,.9)}
+.start-button{overflow:hidden}
+.start-button::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);background-size:250% 100%;background-position:160% 0;animation:title-shine 3.6s ease-in-out infinite;pointer-events:none;border-radius:inherit}
+
+/* Marcador y HUD */
+#score-value{display:inline-block;transform-origin:left 60%}
+#wave-value,#multiplier-value{display:inline-block}
+.hearts span{display:inline-block;transform-origin:50% 60%;transition:opacity .2s}
+.hearts .is-full{text-shadow:0 0 10px rgba(255,110,100,.45),0 2px 2px #12332c}
+body[data-danger="true"] .hearts .is-full{animation:heart-beat .9s ease-in-out infinite}
+@keyframes heart-beat{0%,100%{transform:scale(1)}12%{transform:scale(1.3)}24%{transform:scale(1)}36%{transform:scale(1.18)}}
+.combo-badge[data-hot="true"] strong{animation:combo-flare .6s ease-in-out infinite alternate}
+@keyframes combo-flare{to{color:#fff6b8;text-shadow:0 0 14px rgba(255,214,107,.85)}}
+.wave-track i[data-current="true"]{box-shadow:0 0 10px rgba(210,246,109,.45)}
+
+/* Latido rojo en los bordes con una sola vida */
+.scene-vignette::after{content:"";position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 50% 50%,transparent 45%,rgba(200,20,30,.42) 100%);transition:opacity .4s}
+body[data-danger="true"] .scene-vignette::after{opacity:1;animation:danger-beat .9s ease-in-out infinite}
+@keyframes danger-beat{0%,100%{opacity:.55}12%{opacity:1}26%{opacity:.6}38%{opacity:.9}}
+
+/* Energía del supercroac: reflejo que corre por la barra */
+#energy-fill{background:linear-gradient(90deg,#4fc7ae,#9af5d8 45%,#e6ffc9 50%,#9af5d8 55%,#4fc7ae);background-size:300% 100%;animation:energy-run 1.8s linear infinite;box-shadow:0 0 10px rgba(120,240,210,.5)}
+.croak-button[data-ready="true"] #energy-fill{background:linear-gradient(90deg,#c8f560,#fbffd0 50%,#c8f560);background-size:200% 100%;animation-duration:.9s}
+@keyframes energy-run{from{background-position:100% 0}to{background-position:-200% 0}}
+.croak-button[data-ready="true"] .croak-face{animation:croak-spin 2.4s linear infinite;display:inline-block;color:#fbffd8;text-shadow:0 0 12px #e4ff8a}
+@keyframes croak-spin{to{transform:rotate(360deg)}}
+.attack-button[data-perfect="true"] svg{animation:sword-glint .35s ease-in-out infinite alternate}
+@keyframes sword-glint{to{filter:drop-shadow(0 0 6px #9cfff1);transform:rotate(-8deg) scale(1.08)}}
+
+/* Cartel de capítulo: entra con impulso y una línea que se abre */
+.chapter-banner.show strong{animation:banner-pop .55s cubic-bezier(.2,1.5,.35,1) both}
+.chapter-banner.show span{animation:banner-fade .4s ease-out both}
+.chapter-banner::after{content:"";display:block;height:3px;width:0;margin:12px auto 0;border-radius:3px;background:linear-gradient(90deg,transparent,#d2f66d,transparent);transition:width .5s .1s ease-out}
+.chapter-banner.show::after{width:min(70%,320px)}
+body[data-stage="boss"] .chapter-banner::after{background:linear-gradient(90deg,transparent,#ff9d78,transparent)}
+@keyframes banner-pop{from{opacity:0;transform:scale(.6) translateY(10px);letter-spacing:.06em}to{opacity:1;transform:none}}
+@keyframes banner-fade{from{opacity:0;letter-spacing:.5em}to{opacity:1}}
+.toast.show{animation:toast-in .3s cubic-bezier(.2,1.4,.4,1)}
+@keyframes toast-in{from{transform:translate(-50%,-10px) scale(.92)}}
+
+/* Jefe: barra con rastro del daño y aviso de furia */
+.boss-health-track{position:relative}
+#boss-health-ghost{position:absolute;left:0;top:0;bottom:0;width:100%;border-radius:10px;background:#fff0c2;opacity:.6;transition:width .55s ease .28s}
+#boss-health-fill{position:relative;background:linear-gradient(90deg,#a35ccd,#f29ac5 70%,#ffe0f0);background-size:200% 100%;animation:energy-run 2.4s linear infinite}
+.boss-hud[data-enraged="true"] #boss-health-fill{background:linear-gradient(90deg,#d8394a,#ff9a6b 70%,#ffe1b5);background-size:200% 100%;box-shadow:0 0 14px #ff6a4e}
+.boss-hud[data-enraged="true"]{animation:rage-glow 1s ease-in-out infinite alternate}
+@keyframes rage-glow{to{box-shadow:0 0 34px rgba(255,92,70,.38)}}
+.boss-hud[data-phase="vulnerable"]:not([data-blocked="true"]) #boss-instruction{color:#ffe18c;text-shadow:0 0 12px rgba(255,214,107,.6)}
+
+/* Mejoras: las cartas entran una a una */
+.upgrade-option{animation:card-in .45s cubic-bezier(.2,1.3,.4,1) backwards;animation-delay:calc(var(--i,0) * 90ms + 120ms)}
+@keyframes card-in{from{opacity:0;transform:translateY(22px) scale(.92)}}
+.upgrade-option:hover,.upgrade-option:focus-visible{transform:translateY(-3px);box-shadow:0 12px 30px rgba(0,0,0,.3),0 0 0 1px rgba(210,246,109,.5)}
+.upgrade-icon svg{animation:icon-bob 2.4s ease-in-out infinite}
+@keyframes icon-bob{50%{transform:translateY(-2px) rotate(-6deg)}}
+
+/* Resultado: estrellas que caen una tras otra y medallas con brillo */
+.result-medal svg{animation:star-pop .55s cubic-bezier(.2,1.6,.4,1) both}
+.result-medal svg:nth-child(1){animation-delay:.9s}.result-medal svg:nth-child(2){animation-delay:1.1s}.result-medal svg:nth-child(3){animation-delay:1.3s}
+body[data-state="lost"] .result-medal svg:nth-child(1){animation-delay:.2s}body[data-state="lost"] .result-medal svg:nth-child(2){animation-delay:.3s}body[data-state="lost"] .result-medal svg:nth-child(3){animation-delay:.4s}
+.result-medal svg:not(.empty){filter:drop-shadow(0 0 8px rgba(255,207,119,.7))}
+@keyframes star-pop{from{opacity:0;transform:scale(2.4) rotate(-40deg)}to{opacity:1;transform:none}}
+#result-new-record:not([hidden]){animation:record-pulse .8s ease-in-out infinite alternate}
+@keyframes record-pulse{to{box-shadow:0 0 18px rgba(210,246,109,.7);transform:scale(1.06)}}
+.award-unlocked{animation:card-in .5s 1.6s cubic-bezier(.2,1.3,.4,1) backwards}
+.medal-tile.unlocked svg{filter:drop-shadow(0 0 6px rgba(255,214,107,.6))}

@@ -1,10 +1,11 @@
 // Charca Brava · service worker para jugar sin conexión.
 // Red primero (así cada versión nueva llega en cuanto hay conexión) y,
 // si falla, la copia guardada. Solo archivos del propio juego.
-const CACHE = 'charca-brava-v4';
+const CACHE = 'charca-brava-v5';
 const FILES = [
-  './', './index.html', './style.css?v=adventure-4', './game.mjs?v=adventure-4',
-  './core.mjs?v=adventure-4', './frog-animation.mjs', './combat-visuals.mjs', './profile.mjs',
+  './', './index.html', './style.css?v=adventure-5', './game.mjs?v=adventure-5',
+  './core.mjs?v=adventure-5', './frog-animation.mjs', './combat-visuals.mjs', './profile.mjs',
+  './fx.mjs', './ambient.mjs',
   './manifest.webmanifest', './assets/frogs-guard.png', './assets/frog-actions-v2.png',
   './assets/enemies-v3.png', './assets/pond.webp'
 ];
