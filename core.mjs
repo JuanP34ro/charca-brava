@@ -26,7 +26,9 @@ export const BOSS_RAGE_RATIO = 0.5;
 
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
 const EPSILON = 1e-8;
-const BOSS_PHASES = Object.freeze({ telegraph: 0.9, charge: 0.45, vulnerable: 1.5, recover: 0.6 });
+/** Presentación del jefe: no consume el tiempo del duelo ni deja atacar. */
+export const BOSS_INTRO_SECONDS = 2.6;
+const BOSS_PHASES = Object.freeze({ intro: BOSS_INTRO_SECONDS, telegraph: 0.9, charge: 0.45, vulnerable: 1.5, recover: 0.6 });
 // Phase two: Don Zumbón telegraphs less and recovers faster, but stays fair.
 const BOSS_RAGE_PHASES = Object.freeze({ telegraph: 0.62, charge: 0.36, vulnerable: 1.25, recover: 0.45 });
 const otherSide = side => side === 'left' ? 'right' : 'left';
@@ -213,13 +215,14 @@ export class GameModel {
       const step = Math.min(budget, 0.05, Math.max(0, campaignLeft), Math.max(0, phaseLeft));
       if (step > EPSILON) {
         this.elapsed += step;
+        const intro = this.stage === 'boss' && this.boss.phase === 'intro';
         if (this.stage === 'boss') {
-          this.bossElapsed = Math.min(this.bossSeconds, this.bossElapsed + step);
+          if (!intro) this.bossElapsed = Math.min(this.bossSeconds, this.bossElapsed + step);
           this.boss.phaseTime += step;
           this.boss.hitFlash = Math.max(0, this.boss.hitFlash - step);
         }
         this.time = Math.max(0, this.stage === 'boss' ? this.bossSeconds - this.bossElapsed : ROUND_SECONDS - this.elapsed);
-        this.advanceWorld(step);
+        this.advanceWorld(step, !intro);
         budget -= step;
       }
       if (this.state !== 'playing') break;
@@ -250,11 +253,11 @@ export class GameModel {
     }
   }
 
-  advanceWorld(dt) {
+  advanceWorld(dt, spawning = true) {
     this.cooldowns.left = Math.max(0, this.cooldowns.left - dt);
     this.cooldowns.right = Math.max(0, this.cooldowns.right - dt);
     this.invulnerability = Math.max(0, this.invulnerability - dt);
-    this.spawnTimer -= dt;
+    if (spawning) this.spawnTimer -= dt;
     while (this.spawnTimer <= 0) {
       if (this.enemies.length < 12) this.spawnEnemy(this.stage === 'boss' ? 'mosquito' : undefined);
       const base = (this.stage === 'boss' ? (this.boss?.enraged ? 2.0 : 2.6)
@@ -304,11 +307,11 @@ export class GameModel {
     this.energy = MAX_ENERGY;
     this.invulnerability = Math.max(this.invulnerability, 0.7);
     this.boss = {
-      hp: 32, maxHp: 32, side: 'left', phase: 'telegraph', phaseTime: 0,
-      phaseDuration: BOSS_PHASES.telegraph, cycle: 1, hitFlash: 0,
+      hp: 32, maxHp: 32, side: 'left', phase: 'intro', phaseTime: 0,
+      phaseDuration: BOSS_PHASES.intro, cycle: 1, hitFlash: 0,
       phaseHits: 0, requiredHits: 2, blocked: false, enraged: false
     };
-    this.emit('bossStart', { boss: { ...this.boss }, time: this.bossSeconds });
+    this.emit('bossStart', { boss: { ...this.boss }, time: this.bossSeconds, intro: BOSS_INTRO_SECONDS });
     this.emitBossPhase();
   }
 
@@ -319,7 +322,8 @@ export class GameModel {
 
   advanceBossPhase() {
     const boss = this.boss;
-    if (boss.phase === 'telegraph') boss.phase = 'charge';
+    if (boss.phase === 'intro') boss.phase = 'telegraph';
+    else if (boss.phase === 'telegraph') boss.phase = 'charge';
     else if (boss.phase === 'charge') {
       boss.phase = 'vulnerable';
       boss.phaseHits = 0;
@@ -341,6 +345,7 @@ export class GameModel {
 
   attack(side) {
     if ((side !== 'left' && side !== 'right') || this.state !== 'playing') return { accepted: false };
+    if (this.boss?.phase === 'intro') return { accepted: false, intro: true };
     const targets = this.enemies.filter(enemy => enemy.side === side && enemy.progress >= this.reach);
     // A successful block closes this cycle without punishing an extra tap.
     if (!targets.length && this.boss && this.boss.side === side && this.boss.blocked) {
@@ -436,7 +441,7 @@ export class GameModel {
   }
 
   croak() {
-    if (this.state !== 'playing' || this.energy < MAX_ENERGY) return false;
+    if (this.state !== 'playing' || this.energy < MAX_ENERGY || this.boss?.phase === 'intro') return false;
     this.energy = 0;
     this.superUses++;
     const victims = this.enemies.slice();

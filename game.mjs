@@ -1,9 +1,10 @@
-import { GameModel, DIFFICULTIES, POWER_NAMES, WAVE_NAMES, WAVE_SECONDS, ROUND_SECONDS, UPGRADES } from './core.mjs?v=adventure-5';
+import { GameModel, DIFFICULTIES, POWER_NAMES, WAVE_NAMES, WAVE_SECONDS, ROUND_SECONDS, UPGRADES } from './core.mjs?v=adventure-6';
 import { drawFrogTeam, ATTACK_DURATION, HURT_DURATION, SUPER_DURATION, POWER_DURATION } from './frog-animation.mjs';
 import { enemyScreenPosition, drawCombatEnemy, bossScreenPosition, drawBoss, drawArenaAccents } from './combat-visuals.mjs';
 import { icon, PERK_ICONS, MEDALS, readProfile, recordRun } from './profile.mjs';
 import { Effects, drawGlow } from './fx.mjs';
 import { Ambient } from './ambient.mjs';
+import { Music } from './music.mjs';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game-canvas');
@@ -28,8 +29,9 @@ let width = 1, height = 1, dpr = 1;
 let clock = 0, lastFrame = 0, previousState = '', previousLives = -1;
 let toastTime = 0, lastMissTip = -10;
 let chapterTime = 0, lastWaspTip = -10, lastPerks = '', infoOpen = null;
-let musicStep = 0, nextMusic = 0;
-let shake = 0, shownScore = 0, shownWave = 0;
+const music = new Music();
+let shake = 0, shownScore = 0, shownWave = 0, introLanded = false, iris = 0, lastCombo = 0;
+const IRIS_TIME = 0.7;
 const timers = { hurt: 0, hurtLeft: 0, hurtRight: 0, super: 0, power: 0, wink: 0, left: 0, right: 0, perfect: 0, victory: 0, shield: 0, glow: 0 };
 const freshTimers = new Set();
 function triggerTimer(name, duration) { timers[name] = duration; freshTimers.add(name); }
@@ -44,15 +46,34 @@ function held(side) {
   return keys.some(code => keyHolds.has(code)) || [...pointerHolds.values()].includes(side);
 }
 const sprites = {};
-for (const [key, file] of Object.entries({
-  guard: 'frogs-guard.png',
-  actions: 'frog-actions-v2.png', pond: 'pond.webp', enemies: 'enemies-v3.png'
-})) {
+const SPRITE_FILES = { guard: 'frogs-guard.png', actions: 'frog-actions-v2.png', pond: 'pond.webp', enemies: 'enemies-v3.png' };
+const LOADING_LINES = ['Afilando espadas…', 'Llenando la charca…', 'Despertando a las ranas…', 'Molestando a Don Zumbón…'];
+let spritesDone = 0;
+function spriteSettled() {
+  spritesDone++;
+  const total = Object.keys(SPRITE_FILES).length;
+  const fill = $('loading-fill');
+  if (fill) fill.style.width = Math.round(spritesDone / total * 100) + '%';
+  text('loading-text', spritesDone >= total ? '¡A la charca!' : LOADING_LINES[spritesDone % LOADING_LINES.length]);
+  if (spritesDone >= total) finishLoading();
+}
+function finishLoading() {
+  const screen = $('loading-screen');
+  if (!screen || screen.dataset.done) return;
+  screen.dataset.done = 'true';
+  setTimeout(() => { screen.hidden = true; }, 600);
+}
+for (const [key, file] of Object.entries(SPRITE_FILES)) {
   const image = new Image();
   image.decoding = 'async';
+  image.onload = () => {
+    const ready = () => { sprites[key] = image; spriteSettled(); };
+    image.decode ? image.decode().then(ready, ready) : ready();
+  };
+  image.onerror = spriteSettled; // Sin imagen, el juego usa sus dibujos de respaldo.
   image.src = new URL('./assets/' + file, import.meta.url).href;
-  image.onload = () => { sprites[key] = image; };
 }
+setTimeout(finishLoading, 10000);
 
 function resize() {
   const bounds = canvas.getBoundingClientRect();
@@ -62,7 +83,15 @@ function resize() {
   canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  measureBossHud();
 }
+/** Dónde tapa el panel del jefe, para que los números no queden debajo. */
+function measureBossHud() {
+  const hud = $('boss-hud');
+  const box = hud && !hud.hidden ? hud.getBoundingClientRect() : null;
+  fx.ceiling = box && box.height ? { left: box.left, right: box.right, bottom: box.bottom } : null;
+}
+$('boss-hud')?.addEventListener('animationend', measureBossHud);
 window.addEventListener('resize', resize, { passive: true });
 window.visualViewport?.addEventListener('resize', resize, { passive: true });
 resize();
@@ -121,6 +150,7 @@ function ensureAudio() {
       const data = noiseBuffer.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     }
+    music.attach(audio, noiseBuffer);
     if (audio.state === 'suspended') audio.resume().catch(() => {});
   } catch { audio = null; }
 }
@@ -129,6 +159,7 @@ function tone(frequency, endFrequency, duration, volume = 0.05, type = 'triangle
   if (!audio || !soundOn || audio.state !== 'running') return;
   const start = audio.currentTime + delay;
   const oscillator = audio.createOscillator(), gain = audio.createGain();
+  gain.gain.value = 0;
   oscillator.type = type;
   oscillator.frequency.setValueAtTime(frequency, start);
   oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, endFrequency), start + duration);
@@ -167,6 +198,7 @@ function sound(kind) {
     }
     const source = audio.createBufferSource(), gain = audio.createGain(), filter = audio.createBiquadFilter();
     const t = audio.currentTime + 0.12;
+    gain.gain.value = 0;
     source.buffer = thunderBuffer; filter.type = 'lowpass'; filter.frequency.setValueAtTime(420, t);
     filter.frequency.exponentialRampToValueAtTime(90, t + 1.5);
     gain.gain.setValueAtTime(0.0001, t); gain.gain.exponentialRampToValueAtTime(0.11, t + 0.05);
@@ -178,19 +210,17 @@ function sound(kind) {
 }
 
 function musicTick() {
-  if (!audio || !soundOn || audio.state !== 'running' || game.state !== 'playing') { nextMusic = 0; return; }
-  if (audio.currentTime < nextMusic) return;
-  nextMusic = audio.currentTime + (game.stage === 'boss' ? 0.16 : 0.19);
-  const step = musicStep++ % 32;
-  const melody = [293.66,349.23,440,523.25,440,349.23,261.63,349.23];
-  if (step % 4 === 0) tone(step < 16 ? 73.42 : 65.41, step < 16 ? 73.42 : 65.41, 0.34, 0.012, 'sine');
-  if ([2,6,10,14,18,22,25,30].includes(step)) tone(melody[Math.floor(step / 4)], melody[Math.floor(step / 4)] * .998, .27, .009, 'sine');
-  if (step % 8 === 0) tone(115, 43, .14, .012, 'sine');
+  if (!audio) return;
+  const mode = !soundOn || game.state !== 'playing' ? null
+    : game.stage === 'boss' ? (game.boss?.phase === 'intro' ? 'intro' : 'boss') : 'waves';
+  music.tick(mode, { wave: game.wave, enraged: Boolean(game.boss?.enraged) });
 }
 
 function chapter(kicker, title, duration = 1.75) {
   text('chapter-kicker', kicker); text('chapter-title', title);
   $('chapter-banner').classList.add('show'); chapterTime = duration;
+  // El cartel manda: el aviso que hubiera en pantalla se retira para no taparlo.
+  if (toastTime > 0) { toastTime = 0; $('toast').classList.remove('show'); }
 }
 
 const DIFFICULTY_NOTES = {
@@ -268,12 +298,37 @@ function closeInfo() {
   $(infoOpen).hidden = true; infoOpen = null; document.body.dataset.info = 'false';
 }
 
-function toast(message, duration = 2.1) {
+/**
+ * Avisos sin solaparse: mientras hay un cartel de capítulo o la presentación
+ * del jefe, el aviso espera su turno (y caduca si ya no tiene sentido).
+ */
+const toastQueue = [];
+function messageBusy() { return chapterTime > 0 || cinematic(); }
+function toast(message, duration = 2.1, { wait = 2.6 } = {}) {
+  if (messageBusy()) {
+    toastQueue.push({ message, duration, until: clock + wait });
+    if (toastQueue.length > 3) toastQueue.shift();
+    return;
+  }
+  showToast(message, duration);
+}
+function showToast(message, duration) {
   const node = $('toast');
   if (!node) return;
   node.textContent = message;
+  node.classList.remove('show'); void node.offsetWidth;
   node.classList.add('show');
   toastTime = duration;
+}
+function flushToasts() {
+  while (toastQueue.length && toastQueue[0].until < clock) toastQueue.shift();
+  if (toastQueue.length && !messageBusy() && toastTime <= 0) {
+    const next = toastQueue.shift();
+    showToast(next.message, next.duration);
+  }
+}
+function cinematic() {
+  return Boolean(game.boss && game.boss.phase === 'intro' && ['playing', 'paused'].includes(game.state));
 }
 
 const waveNotes = [
@@ -344,13 +399,24 @@ function handleEvents() {
         sound('armor');
         break;
       }
-      case 'miss':
+      case 'miss': {
+        const x = layout.x + (event.side === 'left' ? -1 : 1) * layout.size * 0.42;
+        fx.glows(x, layout.y, { count: 4, rgb: '170,200,190', speed: [20, 70], size: [2, 3], life: [0.25, 0.45] });
+        if (event.lostCombo >= 10) fx.popup('RACHA ROTA', layout.x, layout.y + layout.size * 0.36, { color: '#ff9c8f', size: 17 });
         if (game.elapsed - lastMissTip > 5) {
           toast(game.stage === 'boss' ? 'Espera a que Don Zumbón se ilumine en dorado.' : 'Acércalos un poquito. La espada se ilumina al llegar.', 1.8);
           lastMissTip = game.elapsed;
         }
         break;
+      }
       case 'damage': {
+        if (game.combo === 0 && lastCombo >= 10) fx.popup('RACHA ROTA', layout.x, layout.y + layout.size * 0.36, { color: '#ff9c8f', size: 17 });
+        if (event.source === 'boss' && game.boss) {
+          const b = bossScreenPosition(game.boss, layout, clock);
+          fx.impact(b.x * 0.4 + layout.x * 0.6, layout.y, { rgb: '220,150,255', size: 90, life: 0.3 });
+          fx.shock(layout.x, layout.y, { radius: layout.size * 1.1, rgb: '200,120,255', life: 0.5, width: 12, aspect: 0.7 });
+          fx.sparks(layout.x, layout.y, { count: 16, rgb: '220,170,255', speed: [150, 380] });
+        }
         triggerTimer('hurt', HURT_DURATION);
         triggerTimer(event.side === 'left' ? 'hurtLeft' : 'hurtRight', HURT_DURATION);
         shake = 8; sound('damage');
@@ -399,7 +465,7 @@ function handleEvents() {
       case 'upgrade':
         clearHolds(); renderUpgrades(event.options);
         $('toast').classList.remove('show'); $('chapter-banner').classList.remove('show');
-        toastTime = chapterTime = 0; sound('power');
+        toastTime = chapterTime = 0; toastQueue.length = 0; sound('power');
         break;
       case 'upgradeChosen':
         renderPerks(); triggerTimer('power', POWER_DURATION); triggerTimer('glow', 0.6);
@@ -414,13 +480,21 @@ function handleEvents() {
         fx.sparks(layout.x, layout.y, { count: 12, rgb: '160,255,240' });
         break;
       case 'bossStart':
-        fallen.length = 0;
-        chapter('DUELO FINAL', 'DON ZUMBÓN', 2.1);
-        toast('Supercroac cargado y un corazón extra. ¡A por él!', 3.0);
-        sound('boss'); sound('thunder'); shake = 6;
+        fallen.length = 0; introLanded = false;
+        chapter('EL REY DEL ZUMBIDO', 'DON ZUMBÓN', event.intro || 2.4);
+        toast('Supercroac cargado y un corazón extra. ¡A por él!', 3.0, { wait: 6 });
+        sound('thunder'); shake = 3;
         ambient.strike(); fx.screenFlash('190,140,255', 0.4);
         break;
       case 'bossPhase':
+        if (event.phase === 'telegraph' && event.cycle === 1) {
+          // Fin de la presentación: grito de guerra de las ranas.
+          triggerTimer('power', POWER_DURATION); triggerTimer('glow', 0.5); music.reset();
+          chapterTime = 0; $('chapter-banner').classList.remove('show');
+          fx.popup('¡EN GUARDIA!', layout.x, layout.y - layout.size * 0.42, { color: '#e1ff95', size: 26, life: 1.1 });
+          fx.glows(layout.x, layout.y, { count: 18, rgb: '215,255,112', speed: [60, 200] });
+          sound('power');
+        }
         if (event.phase === 'vulnerable') {
           sound('ready');
           const p = bossScreenPosition(game.boss, layout, clock);
@@ -464,12 +538,13 @@ function handleEvents() {
       }
       case 'finish':
         clearHolds(); $('toast').classList.remove('show'); $('chapter-banner').classList.remove('show');
-        toastTime = chapterTime = 0;
+        toastTime = chapterTime = 0; toastQueue.length = 0;
         finishUI(event);
         sound(event.outcome === 'won' ? 'win' : 'damage');
         break;
     }
   }
+  lastCombo = game.combo;
   // Un único total para el supercroac en lugar de una lluvia de números.
   if (croakSum) fx.popup('+' + number.format(croakSum), layout.x, layout.y + layout.size * 0.34, { color: '#b8fff0', size: 26, life: 1.3, stack: false });
 }
@@ -498,6 +573,8 @@ function finishUI(event) {
   store.set('best', best);
   const recorded = recordRun(event); profile = recorded.profile; updateProfileUI();
   const victory = event.outcome === 'won';
+  const art = $('result-art');
+  if (art) art.src = new URL('./assets/' + (victory ? 'frogs-clang.png' : 'frogs-surprise.png'), import.meta.url).href;
   text('result-title', victory ? '¡La charca es vuestra!' : event.reason==='timeout' ? 'Se acabó el tiempo.' : 'Hoy mandan los bichos.');
   text('result-copy', victory
     ? 'Don Zumbón se retira. Las ranas exigen una estatua.'
@@ -536,6 +613,7 @@ function syncUI() {
     previousState = game.state;
   }
   document.body.dataset.stage = game.stage;
+  document.body.dataset.cinema = String(cinematic());
   document.body.dataset.danger = String(['playing', 'paused'].includes(game.state) && game.lives === 1);
   if (game.score > shownScore && game.state === 'playing') bump('score-value', Math.min(1.2, 0.5 + (game.score - shownScore) / 600), '#f4ffb6');
   shownScore = game.score;
@@ -569,9 +647,16 @@ function syncUI() {
     $('croak-button').setAttribute('aria-disabled', String(game.energy < 100));
     $('croak-button').setAttribute('aria-label', game.energy >= 100 ? 'Lanzar supercroac' : 'Supercroac cargando: ' + Math.round(game.energy) + ' por ciento');
   }
+  // Primera partida: una mano señala el botón correcto hasta acertar tres golpes.
+  const learning = profile.runs === 0 && game.state === 'playing' && game.wave === 1 && game.successfulAttacks < 3;
+  const croakHint = profile.runs < 2 && game.state === 'playing' && game.energy >= 100 && game.superUses === 0;
+  $('controls').dataset.hintCroak = String(croakHint);
+  // La mano ya dice «toca aquí»: la frase de ayuda se aparta para no quedar tapada.
+  document.body.dataset.hintCroak = String(croakHint);
   for (const side of ['left', 'right']) {
     const button = $('attack-' + side);
     if (button) {
+      button.dataset.hint = String(learning && game.readyOn(side));
       button.dataset.ready = String(game.readyOn(side));
       button.dataset.perfect = String(game.enemies.some(e=>e.side===side && e.progress>=.82 && e.progress<=.96));
       button.classList.toggle('is-pressed', timers[side] > 0.10);
@@ -594,7 +679,7 @@ function syncUI() {
     previousLives = game.lives;
   }
   const bossVisible = Boolean(game.boss && ['playing','paused'].includes(game.state));
-  $('boss-hud').hidden = !bossVisible;
+  if ($('boss-hud').hidden === bossVisible) { $('boss-hud').hidden = !bossVisible; measureBossHud(); }
   if (bossVisible) {
     const boss = game.boss;
     $('boss-hud').dataset.phase = boss.phase;
@@ -618,8 +703,9 @@ function start() {
   fx.clear(); fallen.length = 0; hitStop = 0;
   for (const key of Object.keys(timers)) timers[key] = 0;
   freshTimers.clear();
-  shake = 0; lastMissTip = lastWaspTip = -10; musicStep = 0; nextMusic = 0;
+  shake = 0; lastMissTip = lastWaspTip = -10; music.reset();
   lastPerks = '\u0000';
+  iris = moving() ? IRIS_TIME : 0;
   game.start(); sound('ready'); handleEvents(); syncUI();
 }
 
@@ -631,7 +717,7 @@ function swing(side) {
 function superCroak() {
   if (game.state !== 'playing') return;
   ensureAudio();
-  if (!game.croak()) toast('Carga el supercroac acertando espadazos.', 1.4);
+  if (!game.croak() && !cinematic()) toast('Carga el supercroac acertando espadazos.', 1.4);
   handleEvents(); syncUI();
 }
 
@@ -646,7 +732,7 @@ function goMenu() {
   closeInfo(); clearHolds(); game.menu();
   fx.clear(); fallen.length = 0; hitStop = 0;
   for (const key of Object.keys(timers)) timers[key] = 0;
-  freshTimers.clear(); shake = 0; toastTime = chapterTime = 0;
+  freshTimers.clear(); shake = 0; toastTime = chapterTime = 0; toastQueue.length = 0;
   $('toast').classList.remove('show'); $('chapter-banner').classList.remove('show'); syncUI();
 }
 
@@ -763,7 +849,8 @@ function drawFrogs(layout) {
     clock, state: game.state, powerLevel: game.powerLevel,
     attackLeft: timers.left, attackRight: timers.right,
     hurtLeft: timers.hurtLeft, hurtRight: timers.hurtRight,
-    super: timers.super, power: timers.power, wink: timers.wink, flash: timers.glow * 1.6
+    super: timers.super, power: timers.power, wink: timers.wink, flash: timers.glow * 1.6,
+    alarm: cinematic() && game.boss.phaseTime / game.boss.phaseDuration > 0.2 ? 1 : 0
   }, sprites.actions, sprites.guard);
   ctx.restore();
 }
@@ -779,6 +866,55 @@ function drawFallen(layout) {
     ctx.translate(-p.x, -p.y);
     drawEnemy(f.enemy, layout, false); ctx.restore();
   }
+}
+
+/**
+ * Presentación del jefe: la cámara se acerca a él mientras cae, aterriza con
+ * temblor y salpicadura, y vuelve a su sitio. Devuelve datos para el foco.
+ */
+function introCamera(layout) {
+  const boss = game.boss, q = clamp(boss.phaseTime / boss.phaseDuration, 0, 1);
+  const p = bossScreenPosition(boss, layout, clock);
+  if (!introLanded && q >= 0.62) {
+    introLanded = true;
+    const water = p.lowY + p.drawSize * 0.42;
+    shake = Math.max(shake, 10); kick(0.9); sound('boss');
+    fx.ripple(p.x, water, { radius: p.drawSize * 1.6, life: 1.2, width: 3, alpha: 0.7 });
+    fx.ripple(p.x, water, { radius: p.drawSize * 0.9, life: 0.9, width: 2 });
+    fx.drops(p.x, water - 4, water + 4, 22, 1.3);
+    fx.shock(p.x, p.y, { radius: Math.max(width, height) * 0.7, rgb: '190,130,255', life: 0.8, width: 18 });
+  }
+  const rise = clamp((q - 0.05) / 0.35, 0, 1), fall = 1 - clamp((q - 0.82) / 0.18, 0, 1);
+  const focus = (rise * rise * (3 - 2 * rise)) * fall;
+  if (moving()) {
+    const zoom = 1 + 0.16 * focus;
+    const fx0 = lerp(layout.x, p.x, 0.55 * focus), fy0 = lerp(layout.y, Math.max(p.y, layout.top + 40), 0.55 * focus);
+    ctx.translate(fx0, fy0); ctx.scale(zoom, zoom); ctx.translate(-fx0, -fy0);
+  }
+  return { p, focus };
+}
+
+function drawSpotlight({ p, focus }) {
+  if (focus <= 0.01) return;
+  const r = p.drawSize * 1.1;
+  const g = ctx.createRadialGradient(p.x, p.y, r * 0.45, p.x, p.y, Math.max(width, height));
+  g.addColorStop(0, 'rgba(4,0,14,0)'); g.addColorStop(0.18, `rgba(4,0,14,${0.45 * focus})`);
+  g.addColorStop(1, `rgba(4,0,14,${0.7 * focus})`);
+  ctx.fillStyle = g; ctx.fillRect(-width, -height, width * 3, height * 3);
+}
+
+/** Transición de entrada: un círculo que se abre desde las ranas. */
+function drawIris(layout) {
+  const t = 1 - iris / IRIS_TIME, e = t * t * (3 - 2 * t);
+  const radius = Math.hypot(width, height) * e;
+  ctx.save();
+  ctx.fillStyle = '#04141b';
+  ctx.beginPath(); ctx.rect(0, 0, width, height);
+  ctx.arc(layout.x, layout.y, Math.max(0, radius), 0, Math.PI * 2, true);
+  ctx.fill('evenodd');
+  ctx.strokeStyle = `rgba(210,246,109,${0.6 * (1 - t)})`; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(layout.x, layout.y, Math.max(0, radius), 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
 }
 
 /** Brillo en el borde de la pantalla por donde llega el peligro. */
@@ -848,9 +984,12 @@ function ageEffects(dt, frozen) {
     }
   }
   shake = Math.max(0, shake - dt * 30);
-  fx.update(dt);
+  iris = Math.max(0, iris - dt);
+  // Cámara lenta en el golpe final al jefe.
+  fx.update(timers.victory > 1.5 && moving() ? dt * 0.35 : dt);
   if (toastTime > 0) { toastTime -= dt; if (toastTime <= 0) $('toast')?.classList.remove('show'); }
   if (chapterTime > 0) { chapterTime -= dt; if(chapterTime<=0) $('chapter-banner').classList.remove('show'); }
+  flushToasts();
 }
 
 function frame(timestamp) {
@@ -879,6 +1018,7 @@ function frame(timestamp) {
     const s = 1 + fx.punch * 0.035;
     ctx.translate(layout.x, layout.y); ctx.scale(s, s); ctx.translate(-layout.x, -layout.y);
   }
+  const intro = cinematic() ? introCamera(layout) : null;
   fx.drawWater(ctx);
   drawArenaAccents(ctx,layout,{clock,phase:game.state==='menu'?'menu':game.stage,wave:game.wave,combo:game.combo,energy:game.energy,shield:game.shield,reach:game.reach,boss:game.boss});
   if (game.state !== 'menu') {
@@ -887,11 +1027,13 @@ function frame(timestamp) {
     for (const enemy of game.enemies) drawEnemy(enemy, layout);
   }
   drawFrogs(layout);
+  if (intro) drawSpotlight(intro);
   fx.draw(ctx, layout);
   ctx.restore();
   ambient.drawWeather(ctx, clock, !moving());
   drawDanger(layout);
   fx.drawFlash(ctx, width, height, !moving());
+  if (iris > 0) drawIris(layout);
   freshTimers.clear();
   requestAnimationFrame(frame);
 }

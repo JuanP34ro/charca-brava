@@ -1,7 +1,7 @@
 // Pruebas de las reglas, sin navegador: node --test tests/core.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GameModel, DIFFICULTIES, ROUND_SECONDS } from '../core.mjs';
+import { GameModel, DIFFICULTIES, ROUND_SECONDS, BOSS_INTRO_SECONDS } from '../core.mjs';
 
 function seeded(seed = 7) {
   let x = seed >>> 0;
@@ -70,8 +70,9 @@ test('Don Zumbón se enfada a mitad de vida y acelera sus fases', () => {
   const events = game.drainEvents().map(event => event.type);
   assert.ok(events.includes('bossRage'));
   assert.equal(game.boss.enraged, true);
-  // Recorre un ciclo completo hasta el siguiente aviso.
-  for (let i = 0; i < 4; i++) game.advanceBossPhase();
+  // Recorre las fases hasta el siguiente aviso tras un ciclo completo.
+  while (game.boss.phase !== 'recover') game.advanceBossPhase();
+  game.advanceBossPhase();
   assert.equal(game.boss.phase, 'telegraph');
   assert.ok(game.boss.phaseDuration < calmTelegraph);
   assert.equal(game.drainEvents().filter(event => event.type === 'bossRage').length, 0);
@@ -112,4 +113,23 @@ test('una pausa no consume tiempo', () => {
   const time = game.time;
   game.update(5);
   assert.equal(game.time, time);
+});
+
+test('la presentación del jefe no gasta tiempo, no genera bichos y no deja atacar', () => {
+  const game = new GameModel({ random: seeded() });
+  game.start(); game.beginBoss(); game.drainEvents();
+  assert.equal(game.boss.phase, 'intro');
+  const energy = game.energy;
+  assert.equal(game.attack('left').accepted, false);
+  assert.equal(game.croak(), false);
+  assert.equal(game.energy, energy);
+  // update() avanza como mucho 0,25 s por llamada, así que se avanza en fotogramas.
+  for (let t = 0; t < BOSS_INTRO_SECONDS - 0.1; t += 1 / 60) game.update(1 / 60);
+  assert.equal(game.boss.phase, 'intro');
+  assert.equal(game.time, game.bossSeconds);
+  assert.equal(game.enemies.length, 0);
+  assert.equal(game.totalAttacks, 0);
+  for (let i = 0; i < 12; i++) game.update(1 / 60);
+  assert.equal(game.boss.phase, 'telegraph');
+  assert.ok(game.time < game.bossSeconds);
 });

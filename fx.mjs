@@ -78,6 +78,8 @@ export class Effects {
     this.popups = [];
     this.flash = 0; this.flashMax = 1; this.flashColor = '255,255,255';
     this.punch = 0;
+    /** Zona tapada por el HUD del jefe ({left,right,bottom}); los textos no se meten debajo. */
+    this.ceiling = null;
   }
 
   // ───────── emisores ─────────
@@ -153,13 +155,32 @@ export class Effects {
   }
 
   popup(text, x, y, { color = '#faffc2', size = 21, life = 0.95, vy = -36, stack = true } = {}) {
+    const popup = { text, x, y, vy, life, total: life, color, size, lift: 0 };
+    // Caja aproximada de cada texto: nunca deben montarse unos sobre otros.
+    const gap = (a, b) => {
+      const dx = Math.abs(a.x - b.x) - (a.text.length * a.size + b.text.length * b.size) * 0.3;
+      const dy = Math.abs(a.y - a.lift - b.y + b.lift) - (a.size + b.size) * 0.52;
+      return dx < 0 && dy < 0 ? (a.size + b.size) * 0.52 - (a.y - a.lift - b.y + b.lift) : 0;
+    };
+    const visible = this.popups.filter(other => other.life > other.total * 0.12);
     if (stack) {
-      // Evita que los textos se monten unos sobre otros.
-      for (const other of this.popups) {
-        if (Math.abs(other.x - x) < 60 && Math.abs(other.y - y) < size * 0.9 && other.life > other.total * 0.5) y = other.y - size * 0.95;
+      // El nuevo sube por encima de los que estorban.
+      for (let tries = 0; tries < 8; tries++) {
+        const other = visible.find(o => gap(o, popup) > 0);
+        if (!other) break;
+        popup.y = other.y - other.lift - (other.size + popup.size) * 0.54;
+      }
+    } else {
+      // Un titular fijo (¡CROOOAC!) aparta hacia arriba a los demás y los apaga antes.
+      for (const other of visible) {
+        const push = gap(popup, other);
+        if (push > 0) {
+          other.lift += push + 6; other.life = Math.min(other.life, other.total * 0.55);
+          other.vy = Math.min(other.vy, popup.vy * 1.9); // sube al ritmo del titular
+        }
       }
     }
-    this.popups.push({ text, x, y, vy, life, total: life, color, size });
+    this.popups.push(popup);
     if (this.popups.length > 18) this.popups.shift();
   }
 
@@ -184,6 +205,10 @@ export class Effects {
         p.life = 0;
       }
       if (p.life <= 0) this.particles.splice(i, 1);
+    }
+    for (const p of this.popups) {
+      // Desplazamiento suave cuando otro texto los aparta.
+      if (p.lift > 0.5) { const step = p.lift * Math.min(1, dt * 16); p.y -= step; p.lift -= step; }
     }
     for (const list of [this.ripples, this.slashes, this.impacts, this.shocks, this.popups]) {
       for (let i = list.length - 1; i >= 0; i--) {
@@ -338,7 +363,9 @@ export class Effects {
       const t = 1 - p.life / p.total;
       const scale = t < 0.16 ? Math.max(0.2, easeOutBack(t / 0.16)) : 1;
       ctx.globalAlpha = clamp(p.life / (p.total * 0.35), 0, 1);
-      ctx.save(); ctx.translate(p.x, p.y); ctx.scale(scale, scale);
+      const c = this.ceiling;
+      const y = c && p.x > c.left - 40 && p.x < c.right + 40 ? Math.max(p.y, c.bottom + p.size * 0.6) : p.y;
+      ctx.save(); ctx.translate(p.x, y); ctx.scale(scale, scale);
       ctx.font = `900 ${p.size}px ui-rounded, "Avenir Next", system-ui, sans-serif`;
       ctx.lineWidth = Math.max(4, p.size * 0.26);
       ctx.strokeStyle = 'rgba(8,34,30,.92)';

@@ -225,9 +225,17 @@ export function bossScreenPosition(boss = {}, layout = {}, clock = 0) {
   else if (phase === 'recover') approach = 1 - smooth(phaseProgress);
   const tremble = phase === 'telegraph' ? Math.sin(number(clock) * 42) * phaseProgress * 2 : 0;
   const bob = phase === 'vulnerable' ? Math.sin(number(clock) * 7) * 2 : Math.sin(number(clock) * 3.5) * 4;
+  // Presentación: cae desde fuera de la pantalla y rebota al posarse.
+  let introY = 0;
+  if (phase === 'intro') {
+    const q = clamp(phaseProgress / 0.62, 0, 1);
+    const fall = q < 1 ? q * q * q : 1;
+    const settle = phaseProgress > 0.62 ? Math.sin(clamp((phaseProgress - 0.62) / 0.2, 0, 1) * Math.PI) * drawSize * 0.08 : 0;
+    introY = (1 - fall) * -(highY + drawSize * 1.2) + settle;
+  }
   return {
     x: lerp(stageX, strikeX, approach) + tremble,
-    y: lerp(highY, lowY, approach) + bob,
+    y: lerp(highY, lowY, approach) + (phase === 'intro' ? introY : bob),
     size: drawSize * 0.5, drawSize, stageX, highY, strikeX, lowY,
     mirror: side < 0 ? -1 : 1, side, phase, phaseProgress, approach,
     rotation: side * (phase === 'charge' ? -0.12 : phase === 'recover' ? 0.08 : 0.015 * Math.sin(number(clock) * 4))

@@ -9,17 +9,24 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Charca Brava">
   <title>Charca Brava · Ranas en guardia</title>
-  <link rel="icon" type="image/png" href="./assets/frogs-guard.png">
-  <link rel="apple-touch-icon" href="./assets/frogs-guard.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="./assets/icons/favicon-64.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./style.css?v=adventure-5">
+  <link rel="stylesheet" href="./style.css?v=adventure-6">
   <link rel="preload" as="image" href="./assets/frog-actions-v2.png">
   <link rel="preload" as="image" href="./assets/enemies-v3.png">
 </head>
 <body data-state="menu">
   <main id="arena" aria-label="Charca Brava, juego de defensa de la charca">
+    <section id="loading-screen" class="loading-screen" role="status" aria-live="polite" aria-label="Cargando Charca Brava">
+      <img class="loading-art" src="./assets/hero.webp" alt="" width="512" height="512" fetchpriority="high">
+      <p class="loading-title">CHARCA <b>BRAVA</b></p>
+      <div class="loading-track" aria-hidden="true"><span id="loading-fill"></span></div>
+      <p id="loading-text" class="loading-text">Afilando espadas…</p>
+    </section>
     <canvas id="game-canvas" aria-label="Dos ranas con espadas defienden la charca de los insectos"></canvas>
     <div class="scene-vignette" aria-hidden="true"></div>
+    <div class="cinema-bars" aria-hidden="true"><i></i><i></i></div>
 
     <div class="global-topbar">
       <div class="best-chip" aria-label="Tu récord guardado">
@@ -92,7 +99,7 @@
 
     <section id="pause-screen" class="screen modal-screen" aria-label="Partida pausada">
       <div class="modal-card pause-card">
-        <div class="modal-symbol" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M11 7v18M21 7v18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></div>
+        <img class="modal-art" src="./assets/frogs-guard.png" alt="" width="512" height="512" decoding="async">
         <p class="eyebrow">UN RESPIRO ENTRE ESPADAZOS</p>
         <h2>La charca espera.</h2>
         <p>Las ranas estiran los bíceps.<br>Vuelve cuando quieras.</p>
@@ -113,6 +120,7 @@
 
     <section id="result-screen" class="screen modal-screen" aria-label="Resultado de la partida">
       <div class="modal-card result-card">
+        <img id="result-art" class="modal-art result-art" src="./assets/frogs-clang.png" alt="" width="512" height="512" decoding="async">
         <div id="result-medal" class="result-medal" aria-hidden="true"></div>
         <p id="result-rank" class="eyebrow result-eyebrow">FIN DE LA AVENTURA</p>
         <h2 id="result-title">¡Charca a salvo!</h2>
@@ -131,13 +139,13 @@
       </div>
     </section>
     <section id="help-screen" class="screen modal-screen info-screen" aria-label="Cómo jugar" hidden>
-      <div class="modal-card info-card"><button class="close-modal" type="button" data-close-info aria-label="Cerrar ayuda">×</button><p class="eyebrow">DOS PULGARES. UNA MISIÓN.</p><h2>Defiende tu charca.</h2><div class="how-steps"><article><b>01</b><div><h3>El lado correcto.</h3><p>Toca izquierda o derecha cuando se acerquen los bichos. Mantén un botón para encadenar golpes.</p></div></article><article><b>02</b><div><h3>Clava el momento.</h3><p>El brillo turquesa marca el golpe perfecto: más puntos y más energía para el supercroac.</p></div></article><article><b>03</b><div><h3>Hazte leyenda.</h3><p>Elige mejoras entre oleadas. Contra Don Zumbón, golpea dos veces por su lado cuando se ilumine en dorado. A mitad de vida se enfada: ¡más rápido!</p></div></article></div><button id="help-play-button" class="primary-button" type="button">ENTENDIDO, ¡A LA CHARCA!</button></div>
+      <div class="modal-card info-card"><button class="close-modal" type="button" data-close-info aria-label="Cerrar ayuda">×</button><img class="modal-art modal-art-small" src="./assets/hero.webp" alt="" width="512" height="512" loading="lazy" decoding="async"><p class="eyebrow">DOS PULGARES. UNA MISIÓN.</p><h2>Defiende tu charca.</h2><div class="how-steps"><article><b>01</b><div><h3>El lado correcto.</h3><p>Toca izquierda o derecha cuando se acerquen los bichos. Mantén un botón para encadenar golpes.</p></div></article><article><b>02</b><div><h3>Clava el momento.</h3><p>El brillo turquesa marca el golpe perfecto: más puntos y más energía para el supercroac.</p></div></article><article><b>03</b><div><h3>Hazte leyenda.</h3><p>Elige mejoras entre oleadas. Contra Don Zumbón, golpea dos veces por su lado cuando se ilumine en dorado. A mitad de vida se enfada: ¡más rápido!</p></div></article></div><button id="help-play-button" class="primary-button" type="button">ENTENDIDO, ¡A LA CHARCA!</button></div>
     </section>
     <section id="medals-screen" class="screen modal-screen info-screen" aria-label="Tus medallas" hidden>
-      <div class="modal-card medals-card"><button class="close-modal" type="button" data-close-info aria-label="Cerrar medallas">×</button><p class="eyebrow">HISTORIAS DE NENÚFAR</p><h2>Tus medallas.</h2><p class="medals-intro">Pequeñas hazañas. Mucho orgullo de rana.</p><div id="medals-grid" class="medals-grid"></div><p class="medals-footer">Se guardan en este navegador.</p></div>
+      <div class="modal-card medals-card"><button class="close-modal" type="button" data-close-info aria-label="Cerrar medallas">×</button><img class="modal-art modal-art-small" src="./assets/frogs-wink.png" alt="" width="512" height="512" loading="lazy" decoding="async"><p class="eyebrow">HISTORIAS DE NENÚFAR</p><h2>Tus medallas.</h2><p class="medals-intro">Pequeñas hazañas. Mucho orgullo de rana.</p><div id="medals-grid" class="medals-grid"></div><p class="medals-footer">Se guardan en este navegador.</p></div>
     </section>
     <noscript>Activa JavaScript en el navegador para jugar a Charca Brava.</noscript>
   </main>
-  <script type="module" src="./game.mjs?v=adventure-5"></script>
+  <script type="module" src="./game.mjs?v=adventure-6"></script>
 </body>
 </html>

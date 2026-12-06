@@ -140,6 +140,11 @@ export function computeFrogPose(side, layout, activity = {}) {
     lift = stroke.lift * lungeDistance;
     scaleX = stroke.scaleX; scaleY = stroke.scaleY;
     rotation = direction * stroke.lean;
+  } else if (finite(activity.alarm) > 0) {
+    // Susto ante la llegada del jefe: cara de sorpresa y un temblor.
+    action = 'alarm'; frame = FROG_FRAMES.hurt;
+    x += Math.sin(clock * 38 + (right ? 1 : 0)) * 1.6;
+    scaleX = 0.98; scaleY = 1.03;
   } else if (finite(activity.power) > 0) {
     action = 'power';
     const p = elapsed(activity.power, POWER_DURATION) / POWER_DURATION;

@@ -2,6 +2,17 @@
 
 Un juego de defensa con dos ranas, espadas, seis oleadas, mejoras y el jefe final Don Zumbón. Funciona con controles táctiles o teclado y guarda récords y medallas en el navegador.
 
+## Novedades (versión 6): espectáculo
+
+- **Entrada de cine de Don Zumbón**: franjas de cine, la interfaz se aparta, la cámara se acerca, cae un relámpago y el jefe se desploma desde el cielo con onda expansiva antes de que empiece el duelo. Durante la entrada no puede atacar ni recibir golpes, y el reloj del duelo no corre.
+- **Música propia generada en directo** (Web Audio, sin archivos): crece con la partida (la oleada 1 solo tiene bombo y arpegio; luego entran melodía, platillos, caja y un bajo más movido), tema de tambores para la entrada del jefe y tema del duelo, más rápido cuando se enfada.
+- **Avisos que no se pisan**: los mensajes esperan su turno en una cola, el cartel de capítulo aparta al aviso que hubiera y los textos flotantes se apartan unos de otros y no se esconden bajo el panel del jefe.
+- **Pantalla de carga** con las ranas, barra de progreso y frases mientras se preparan los dibujos (y entrada al juego con un fundido en iris).
+- **Todos los dibujos en uso**: ranas en guardia en la pausa, ranas brindando o asustadas en el resultado según ganes o pierdas, guiño en las medallas y portada en la ayuda y la pantalla de carga.
+- **Icono nuevo con fondo** para la pantalla de inicio del iPhone y Android (normal y adaptable) y favicon. Se generan con `python3 tools/make_icons.py` (necesita Pillow).
+- **Tutorial con una mano** que señala el botón correcto en la primera partida y el supercroac la primera vez que se carga.
+- **Más detalles de juego**: cámara lenta al ganar, «RACHA ROTA» al perder una racha larga, ranas que se asustan cuando cae el jefe, impacto al recibir daño y destello en las ranas al evolucionar o elegir una mejora.
+
 ## Novedades (versión 5): gráficos
 
 - **Escenario vivo**: lluvia desde la oleada 4, tormenta con relámpagos y truenos en la oleada 6 y en el duelo, color de ambiente que oscurece oleada a oleada, destellos en el agua, reflejo de la luna, niebla que se desplaza, luciérnagas con brillo y peces que cruzan bajo la superficie.
@@ -66,9 +77,11 @@ Sigue siendo un juego web: el acceso no lo convierte en una aplicación nativa. 
 - `frog-animation.mjs` y `combat-visuals.mjs`: animaciones y dibujo de personajes.
 - `fx.mjs`: efectos (partículas, tajos, impactos, ondas, textos flotantes y destellos).
 - `ambient.mjs`: escenario vivo (agua, luna, niebla, peces, luciérnagas, lluvia y tormenta).
+- `music.mjs`: música generada en tiempo real con Web Audio.
 - `profile.mjs`: récords y medallas locales.
 - `sw.js`: copia del juego para jugar sin conexión.
 - `tests/core.test.mjs`: pruebas de las reglas con `node --test`.
 - `manifest.webmanifest`: nombre, icono y configuración del acceso web.
-- `assets/`: imágenes del juego (`frogs-clang.png`, `frogs-surprise.png`, `frogs-wink.png` y `hero.webp` no se usan ahora mismo; se conservan como material extra).
+- `assets/`: imágenes del juego; `assets/icons/` contiene los iconos.
+- `tools/make_icons.py`: genera los iconos a partir de `pond.webp` y `frogs-clang.png`.
 - `.nojekyll` y `.gitignore`: configuración básica del repositorio.

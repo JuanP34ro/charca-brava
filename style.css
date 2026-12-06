@@ -342,3 +342,53 @@ body[data-state="lost"] .result-medal svg:nth-child(1){animation-delay:.2s}body[
 @keyframes record-pulse{to{box-shadow:0 0 18px rgba(210,246,109,.7);transform:scale(1.06)}}
 .award-unlocked{animation:card-in .5s 1.6s cubic-bezier(.2,1.3,.4,1) backwards}
 .medal-tile.unlocked svg{filter:drop-shadow(0 0 6px rgba(255,214,107,.6))}
+
+/* ───────── v6: presentación del jefe y avisos ordenados ───────── */
+.cinema-bars{position:absolute;inset:0;z-index:19;pointer-events:none}
+.cinema-bars i{position:absolute;left:0;right:0;height:min(11vh,86px);background:#020509;transition:transform .5s cubic-bezier(.3,.8,.3,1)}
+.cinema-bars i:first-child{top:0;transform:translateY(-102%)}
+.cinema-bars i:last-child{bottom:0;transform:translateY(102%)}
+body[data-cinema="true"] .cinema-bars i{transform:none}
+.hud,#boss-hud,#controls,.perk-strip,.control-hint,.global-topbar{transition:opacity .35s}
+body[data-cinema="true"] .hud,body[data-cinema="true"] #boss-hud,body[data-cinema="true"] #controls,body[data-cinema="true"] .perk-strip,body[data-cinema="true"] .control-hint,body[data-cinema="true"] .global-topbar{opacity:0;pointer-events:none}
+body[data-cinema="true"] .chapter-banner{top:calc(min(11vh,86px) + 18px)!important;display:block!important}
+body[data-cinema="true"] .chapter-banner strong{font-size:clamp(2rem,9vw,3.4rem);color:#ffd995;letter-spacing:-.02em}
+body[data-cinema="true"] .chapter-banner span{color:#d7b8ff}
+#boss-hud:not([hidden]){animation:boss-hud-in .5s cubic-bezier(.2,1.3,.4,1)}
+@keyframes boss-hud-in{from{opacity:0;transform:translateY(-14px) scale(.96)}}
+/* En el duelo, los avisos van bajo las ranas para no tapar al jefe. */
+@media(orientation:portrait) and (min-height:651px){body[data-stage="boss"] .toast{top:auto;bottom:calc(205px + var(--safe-bottom))}}
+/* En horizontal, arriba en el centro, entre los puntos y el reloj. */
+@media(max-height:500px) and (orientation:landscape){body:not([data-stage="boss"]) .toast{top:calc(10px + var(--safe-top));max-width:38%}}
+/* Pantalla de carga */
+.loading-screen{position:absolute;inset:0;z-index:60;display:grid;place-content:center;justify-items:center;gap:10px;padding:24px;background:radial-gradient(ellipse at 50% 42%,#164840 0%,#0a2a31 45%,#04141b 100%);transition:opacity .5s ease,visibility .5s}
+.loading-screen[data-done]{opacity:0;visibility:hidden;pointer-events:none}
+.loading-art{width:min(62vw,270px);height:auto;margin-bottom:-28px;filter:drop-shadow(0 14px 22px rgba(0,0,0,.45));animation:loading-hop 1.1s cubic-bezier(.3,.7,.4,1) infinite}
+@keyframes loading-hop{0%,100%{transform:translateY(0) scale(1.02,.98)}45%{transform:translateY(-18px) scale(.98,1.03)}}
+.loading-title{margin:6px 0 4px;font-size:1.6rem;font-weight:1000;font-style:italic;letter-spacing:-.04em;color:var(--cream)}
+.loading-title b{color:var(--lime)}
+.loading-track{width:min(60vw,240px);height:8px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden;border:1px solid rgba(210,246,109,.18)}
+#loading-fill{display:block;height:100%;width:6%;border-radius:9px;background:linear-gradient(90deg,#9bca36,#e1ff95);transition:width .35s ease;box-shadow:0 0 12px rgba(210,246,109,.6)}
+.loading-text{margin:2px 0 0;font-size:.85rem;font-weight:700;color:#bcd4c6;min-height:1.3em}
+
+/* Ilustraciones de las ranas en los menús */
+.modal-art{display:block;width:118px;height:118px;margin:-12px auto 6px;object-fit:contain;filter:drop-shadow(0 10px 14px rgba(0,0,0,.4));animation:art-bob 3.2s ease-in-out infinite}
+.modal-art-small{width:86px;height:86px;margin:-14px auto 2px}
+.info-card .modal-art-small{margin-left:-6px}
+@keyframes art-bob{50%{transform:translateY(-5px) rotate(-2deg)}}
+.result-art{animation:art-pop .7s .85s cubic-bezier(.2,1.5,.4,1) both,art-bob 3.2s 1.6s ease-in-out infinite}
+body[data-state="lost"] .result-art{animation:art-pop .5s .15s cubic-bezier(.2,1.5,.4,1) both,art-shiver 2.6s 1s ease-in-out infinite}
+@keyframes art-pop{from{opacity:0;transform:scale(.3) rotate(-18deg)}}
+@keyframes art-shiver{0%,86%,100%{transform:none}90%{transform:translateX(-3px) rotate(-3deg)}95%{transform:translateX(3px) rotate(3deg)}}
+@media(max-height:740px) and (orientation:portrait){.modal-art{width:88px;height:88px;margin:-8px auto 2px}.modal-art-small{width:70px;height:70px}}
+@media(max-height:600px) and (orientation:portrait){.result-art,.pause-card .modal-art{display:none}}
+@media(max-height:500px) and (orientation:landscape){.modal-art{display:none}}
+/* Guía de la primera partida: una mano que señala qué tocar */
+.attack-button[data-hint="true"]::after,.controls[data-hint-croak="true"]::after{content:"👆";position:absolute;left:50%;top:-46px;font-size:2rem;line-height:1;transform:translateX(-50%);filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));animation:hint-tap .7s ease-in-out infinite;pointer-events:none;z-index:3}
+@keyframes hint-tap{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,12px) scale(.92)}}
+.attack-button[data-hint="true"]{animation:hint-glow .7s ease-in-out infinite alternate}
+@keyframes hint-glow{to{box-shadow:0 0 30px rgba(210,246,109,.55)}}
+.controls[data-hint-croak="true"]::after{top:-38px}
+body[data-hint-croak="true"] .control-hint{opacity:0}
+.attack-button[data-hint="true"]::after{top:-40px}
+.attack-button{position:relative}
