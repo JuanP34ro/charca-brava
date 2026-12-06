@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" href="./assets/frogs-guard.png">
   <link rel="apple-touch-icon" href="./assets/frogs-guard.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./style.css?v=adventure-3">
+  <link rel="stylesheet" href="./style.css?v=adventure-4">
   <link rel="preload" as="image" href="./assets/frog-actions-v2.png">
   <link rel="preload" as="image" href="./assets/enemies-v3.png">
 </head>
@@ -38,7 +38,12 @@
         <p class="menu-tagline">Dos héroes de charca.<br>Un jefe con muy malas pulgas.</p>
       </div>
       <div class="menu-bottom">
-        <div class="mode-pill"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>6 OLEADAS + JEFE FINAL</div>
+        <div class="difficulty-picker" role="radiogroup" aria-label="Dificultad">
+          <button type="button" role="radio" data-difficulty="easy" aria-checked="false">Tranquila</button>
+          <button type="button" role="radio" data-difficulty="normal" aria-checked="true">Brava</button>
+          <button type="button" role="radio" data-difficulty="hard" aria-checked="false">Legendaria</button>
+        </div>
+        <p id="difficulty-note" class="difficulty-note">5 vidas · ritmo clásico · 6 oleadas + jefe final</p>
         <button id="start-button" class="primary-button start-button" type="button">JUGAR</button>
         <p class="menu-instruction">Espadazos, mejoras y un supercroac legendario.</p>
         <div class="desktop-keys" id="mode-note"><kbd>A</kbd><kbd>D</kbd><span>Espadas</span><kbd>ESPACIO</kbd><span>Supercroac</span></div>
@@ -54,7 +59,7 @@
         <button id="pause-button" class="icon-button" type="button" aria-label="Pausar partida" title="Pausa"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg></button>
       </div>
       <div class="hud-secondary">
-        <div class="health-row"><div id="hearts" class="hearts" aria-label="Cinco vidas"><span>♥</span><span>♥</span><span>♥</span><span>♥</span><span>♥</span></div><span id="shield-badge" class="shield-badge" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z" stroke="currentColor" stroke-width="2"/></svg><b id="shield-value">0</b></span></div>
+        <div class="health-row"><div id="hearts" class="hearts" aria-label="5 vidas"><span>♥</span><span>♥</span><span>♥</span><span>♥</span><span>♥</span></div><span id="shield-badge" class="shield-badge" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z" stroke="currentColor" stroke-width="2"/></svg><b id="shield-value">0</b></span></div>
         <div class="wave-chip"><span id="wave-label">OLEADA</span> <strong id="wave-value">1 / 6</strong></div>
       </div>
       <div class="power-row"><span id="power-value">Ranitas de barrio</span><span class="combo-badge">RACHA <strong id="combo-value">0</strong><b id="multiplier-value">×1</b></span></div>
@@ -117,6 +122,7 @@
           <div><strong id="result-kills">0</strong><span>BICHOS</span></div>
           <div><strong id="result-perfects">0</strong><span>PERFECTOS</span></div>
           <div><strong id="result-combo">0</strong><span>MEJOR RACHA</span></div>
+          <div><strong id="result-accuracy">0%</strong><span>PRECISIÓN</span></div>
         </div>
         <div class="result-record">Tu récord <strong id="result-best">0</strong><span id="result-new-record" hidden>¡NUEVO!</span></div>
         <div id="result-awards" class="result-awards"></div>
@@ -125,13 +131,13 @@
       </div>
     </section>
     <section id="help-screen" class="screen modal-screen info-screen" aria-label="Cómo jugar" hidden>
-      <div class="modal-card info-card"><button class="close-modal" type="button" data-close-info aria-label="Cerrar ayuda">×</button><p class="eyebrow">DOS PULGARES. UNA MISIÓN.</p><h2>Defiende tu charca.</h2><div class="how-steps"><article><b>01</b><div><h3>El lado correcto.</h3><p>Toca izquierda o derecha cuando se acerquen los bichos. Mantén un botón para encadenar golpes.</p></div></article><article><b>02</b><div><h3>Clava el momento.</h3><p>El brillo turquesa marca el golpe perfecto: más puntos y más energía para el supercroac.</p></div></article><article><b>03</b><div><h3>Hazte leyenda.</h3><p>Elige mejoras entre oleadas. Contra Don Zumbón, golpea dos veces por su lado cuando se ilumine en dorado.</p></div></article></div><button id="help-play-button" class="primary-button" type="button">ENTENDIDO, ¡A LA CHARCA!</button></div>
+      <div class="modal-card info-card"><button class="close-modal" type="button" data-close-info aria-label="Cerrar ayuda">×</button><p class="eyebrow">DOS PULGARES. UNA MISIÓN.</p><h2>Defiende tu charca.</h2><div class="how-steps"><article><b>01</b><div><h3>El lado correcto.</h3><p>Toca izquierda o derecha cuando se acerquen los bichos. Mantén un botón para encadenar golpes.</p></div></article><article><b>02</b><div><h3>Clava el momento.</h3><p>El brillo turquesa marca el golpe perfecto: más puntos y más energía para el supercroac.</p></div></article><article><b>03</b><div><h3>Hazte leyenda.</h3><p>Elige mejoras entre oleadas. Contra Don Zumbón, golpea dos veces por su lado cuando se ilumine en dorado. A mitad de vida se enfada: ¡más rápido!</p></div></article></div><button id="help-play-button" class="primary-button" type="button">ENTENDIDO, ¡A LA CHARCA!</button></div>
     </section>
     <section id="medals-screen" class="screen modal-screen info-screen" aria-label="Tus medallas" hidden>
       <div class="modal-card medals-card"><button class="close-modal" type="button" data-close-info aria-label="Cerrar medallas">×</button><p class="eyebrow">HISTORIAS DE NENÚFAR</p><h2>Tus medallas.</h2><p class="medals-intro">Pequeñas hazañas. Mucho orgullo de rana.</p><div id="medals-grid" class="medals-grid"></div><p class="medals-footer">Se guardan en este navegador.</p></div>
     </section>
     <noscript>Activa JavaScript en el navegador para jugar a Charca Brava.</noscript>
   </main>
-  <script type="module" src="./game.mjs?v=adventure-3"></script>
+  <script type="module" src="./game.mjs?v=adventure-4"></script>
 </body>
 </html>

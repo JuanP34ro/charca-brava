@@ -2,6 +2,15 @@
 
 Un juego de defensa con dos ranas, espadas, seis oleadas, mejoras y el jefe final Don Zumbón. Funciona con controles táctiles o teclado y guarda récords y medallas en el navegador.
 
+## Novedades (versión 4)
+
+- **Tres dificultades** en el menú: *Tranquila* (6 vidas, bichos más lentos, puntos ×0,8), *Brava* (la de siempre) y *Legendaria* (4 vidas, bichos más rápidos, puntos ×1,35). La elección se recuerda.
+- **Segunda fase del jefe**: con media vida, Don Zumbón se enfada, acorta sus avisos y llama más mosquitos.
+- **Precisión** y dificultad en la pantalla de resultados.
+- **Sin conexión**: tras abrirlo una vez por HTTPS, el juego vuelve a cargar aunque no haya red (también desde el acceso de la pantalla de inicio del iPhone).
+- Respeta la opción del sistema **«Reducir movimiento»**: sin sacudidas de pantalla.
+- Pruebas automáticas de las reglas: `node --test tests/core.test.mjs` (Node 20 o superior).
+
 Es un proyecto estático: HTML, CSS, módulos JavaScript e imágenes. No necesita instalar dependencias, compilar ni disponer de un servidor propio.
 
 ## Probarlo en el ordenador
@@ -35,7 +44,7 @@ El archivo `.nojekyll` permite publicar estos archivos estáticos directamente. 
 
 Abre la dirección publicada en **Safari**. Para crear un acceso en la pantalla de inicio, pulsa **Compartir → Añadir a la pantalla de inicio**.
 
-Sigue siendo un juego web: el acceso no lo convierte en una aplicación nativa. No incluye un modo sin conexión; necesita acceso a la página para cargar. Los récords y medallas pertenecen al navegador en el que juegas y no se sincronizan entre dispositivos.
+Sigue siendo un juego web: el acceso no lo convierte en una aplicación nativa. La primera vez necesita conexión; después, el *service worker* (`sw.js`) guarda una copia y el juego abre también sin red. Con conexión siempre se descarga la versión más reciente. Los récords y medallas pertenecen al navegador en el que juegas y no se sincronizan entre dispositivos.
 
 ## Archivos
 
@@ -45,6 +54,8 @@ Sigue siendo un juego web: el acceso no lo convierte en una aplicación nativa. 
 - `core.mjs`: reglas, oleadas, mejoras y jefe final.
 - `frog-animation.mjs` y `combat-visuals.mjs`: animaciones y dibujo de personajes.
 - `profile.mjs`: récords y medallas locales.
+- `sw.js`: copia del juego para jugar sin conexión.
+- `tests/core.test.mjs`: pruebas de las reglas con `node --test`.
 - `manifest.webmanifest`: nombre, icono y configuración del acceso web.
-- `assets/`: todas las imágenes utilizadas por el juego.
+- `assets/`: imágenes del juego (`frogs-clang.png`, `frogs-surprise.png`, `frogs-wink.png` y `hero.webp` no se usan ahora mismo; se conservan como material extra).
 - `.nojekyll` y `.gitignore`: configuración básica del repositorio.

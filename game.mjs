@@ -1,4 +1,4 @@
-import { GameModel, POWER_NAMES, WAVE_NAMES, WAVE_SECONDS, ROUND_SECONDS, UPGRADES } from './core.mjs?v=adventure-3';
+import { GameModel, DIFFICULTIES, POWER_NAMES, WAVE_NAMES, WAVE_SECONDS, ROUND_SECONDS, UPGRADES } from './core.mjs?v=adventure-4';
 import { drawFrogTeam, ATTACK_DURATION, HURT_DURATION, SUPER_DURATION, POWER_DURATION } from './frog-animation.mjs';
 import { enemyScreenPosition, drawCombatEnemy, bossScreenPosition, drawBoss, drawArenaAccents } from './combat-visuals.mjs';
 import { icon, PERK_ICONS, MEDALS, readProfile, recordRun } from './profile.mjs';
@@ -6,7 +6,9 @@ import { icon, PERK_ICONS, MEDALS, readProfile, recordRun } from './profile.mjs'
 const $ = id => document.getElementById(id);
 const canvas = $('game-canvas');
 const ctx = canvas.getContext('2d', { alpha: false });
-const game = new GameModel();
+const savedDifficulty = (() => { try { return localStorage.getItem('charca:difficulty'); } catch { return null; } })();
+const game = new GameModel({ difficulty: Object.hasOwn(DIFFICULTIES, savedDifficulty || "") ? savedDifficulty : 'normal' });
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 const number = new Intl.NumberFormat('es-ES');
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -162,6 +164,24 @@ function musicTick() {
 function chapter(kicker, title, duration = 1.75) {
   text('chapter-kicker', kicker); text('chapter-title', title);
   $('chapter-banner').classList.add('show'); chapterTime = duration;
+}
+
+const DIFFICULTY_NOTES = {
+  easy: '6 vidas · bichos más lentos · puntos ×0,8',
+  normal: '5 vidas · ritmo clásico · 6 oleadas + jefe final',
+  hard: '4 vidas · bichos veloces · puntos ×1,35'
+};
+function setDifficultyUI() {
+  for (const button of document.querySelectorAll('[data-difficulty]')) {
+    const active = button.dataset.difficulty === game.difficulty;
+    button.setAttribute('aria-checked', String(active));
+    button.tabIndex = active ? 0 : -1;
+  }
+  text('difficulty-note', DIFFICULTY_NOTES[game.difficulty]);
+}
+function chooseDifficulty(id) {
+  if (!game.setDifficulty(id)) return;
+  store.set('difficulty', id); setDifficultyUI(); previousLives = -1; syncUI();
 }
 
 function updateProfileUI() {
@@ -348,6 +368,12 @@ function handleEvents() {
         shake = Math.max(shake, event.superAttack ? 6 : 3); sound('armor');
         break;
       }
+      case 'bossRage':
+        chapter('¡FASE 2!', 'DON ZUMBÓN SE ENFADA', 1.6);
+        toast('Ahora ataca más rápido. ¡Atentas al destello!', 2.2);
+        sound('boss'); shake = Math.max(shake, 6);
+        rings.push({ x: layout.x, y: layout.y, life: .9, total: .9, color: '#ff8f78' });
+        break;
       case 'bossBlocked':
         addPopup('¡BLOQUEADO!', layout.x, layout.y - layout.size * .37, '#9bffdf', 22);
         sound('shield');
@@ -378,7 +404,7 @@ function finishUI(event) {
   text('result-copy', victory
     ? 'Don Zumbón se retira. Las ranas exigen una estatua.'
     : event.reason==='timeout' ? 'El rey de los bichos resiste. Prueba otra combinación de mejoras.' : 'Una picadura al orgullo. La revancha está a un toque.');
-  text('result-rank', 'RANGO ' + event.rank + ' · ' + event.medal);
+  text('result-rank', 'RANGO ' + event.rank + ' · ' + event.medal + ' · ' + DIFFICULTIES[event.difficulty].name);
   const stars = event.rank==='S'?3:event.rank==='A'?2:event.rank==='B'?1:0;
   $('result-medal').innerHTML = [0,1,2].map(n=>icon('star',n<stars?'':'class="empty"')).join('');
   text('result-score', number.format(event.score));
@@ -386,6 +412,7 @@ function finishUI(event) {
   text('result-kills', event.kills);
   text('result-perfects', event.perfects);
   text('result-combo', event.combo);
+  text('result-accuracy', Math.round(event.accuracy * 100) + '%');
   $('result-new-record').hidden = event.score <= oldBest;
   $('result-awards').replaceChildren();
   for (const medal of recorded.fresh) {
@@ -449,7 +476,7 @@ function syncUI() {
     }
   }
   if (game.lives !== previousLives && $('hearts')) {
-    $('hearts').innerHTML = Array.from({ length: 5 }, (_, i) =>
+    $('hearts').innerHTML = Array.from({ length: game.maxLives }, (_, i) =>
       '<span class="heart ' + (i < game.lives ? 'is-full' : 'is-empty') + '" aria-hidden="true">♥</span>').join('');
     $('hearts').setAttribute('aria-label', game.lives + (game.lives === 1 ? ' vida' : ' vidas'));
     previousLives = game.lives;
@@ -460,6 +487,7 @@ function syncUI() {
     const boss = game.boss;
     $('boss-hud').dataset.phase = boss.phase;
     $('boss-hud').dataset.blocked = String(boss.blocked);
+    $('boss-hud').dataset.enraged = String(Boolean(boss.enraged));
     text('boss-health-text', boss.hp + ' / ' + boss.maxHp);
     $('boss-health-fill').style.width = boss.hp / boss.maxHp * 100 + '%';
     const side = boss.side === 'left' ? 'IZQUIERDA' : 'DERECHA';
@@ -518,6 +546,14 @@ click('pause-menu-button', goMenu);
 click('help-button', () => showInfo('help-screen'));
 click('medals-button', () => { updateProfileUI(); showInfo('medals-screen'); });
 click('help-play-button', start);
+document.querySelectorAll('[data-difficulty]').forEach(button => button.addEventListener('click', () => chooseDifficulty(button.dataset.difficulty)));
+$('menu-screen').querySelector('.difficulty-picker')?.addEventListener('keydown', event => {
+  if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  event.preventDefault(); event.stopPropagation();
+  const ids = Object.keys(DIFFICULTIES), index = ids.indexOf(game.difficulty);
+  const next = ids[(index + (event.key === 'ArrowRight' ? 1 : ids.length - 1)) % ids.length];
+  chooseDifficulty(next); document.querySelector('[data-difficulty="' + next + '"]')?.focus();
+});
 document.querySelectorAll('[data-close-info]').forEach(button=>button.addEventListener('click',closeInfo));
 click('pause-button', pause);
 click('sound-button', () => { soundOn = !soundOn; store.set('sound', soundOn); setSoundUI(); if (soundOn) { ensureAudio(); sound('ready'); } });
@@ -604,7 +640,8 @@ function drawBackground() {
   ctx.fillStyle = gradient; ctx.fillRect(0, 0, width, height);
   if (sprites.pond) { ctx.save(); ctx.globalAlpha = 0.95; cover(sprites.pond); ctx.restore(); }
   if (game.stage === 'boss') {
-    ctx.fillStyle = 'rgba(63,12,74,.19)'; ctx.fillRect(0,0,width,height);
+    ctx.fillStyle = game.boss?.enraged ? 'rgba(92,14,36,' + (.22 + Math.sin(clock * 3) * .04) + ')' : 'rgba(63,12,74,.19)';
+    ctx.fillRect(0,0,width,height);
   } else if (game.wave >= 4 && game.state !== 'menu') {
     ctx.fillStyle = 'rgba(14,32,63,.12)'; ctx.fillRect(0,0,width,height);
     ctx.strokeStyle = 'rgba(166,230,224,.13)'; ctx.lineWidth = 1;
@@ -732,6 +769,7 @@ function frame(timestamp) {
   drawBackground();
   const layout = scene();
   ctx.save();
+  if (reducedMotion?.matches) shake = 0;
   if (shake > 0) ctx.translate(Math.sin(clock * 73) * shake, Math.cos(clock * 67) * shake * 0.55);
   drawArenaAccents(ctx,layout,{clock,phase:game.state==='menu'?'menu':game.stage,wave:game.wave,combo:game.combo,energy:game.energy,shield:game.shield,reach:game.reach,boss:game.boss});
   if (game.state !== 'menu') {
@@ -749,4 +787,9 @@ Object.defineProperty(window, 'charca', {
   configurable: false,
   get: () => Object.freeze({ ...game.snapshot(), best, soundOn, assetsLoaded: Object.keys(sprites) })
 });
-setSoundUI(); updateProfileUI(); syncUI(); requestAnimationFrame(frame);
+setSoundUI(); setDifficultyUI(); updateProfileUI(); syncUI(); requestAnimationFrame(frame);
+
+// Offline play once the page has loaded over HTTPS (or localhost). Never on file://.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}

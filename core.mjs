@@ -17,9 +17,18 @@ export const UPGRADES = Object.freeze([
   { id: 'score', tier: 2, name: 'Corona de charca', description: 'Consigue un 25% más de puntos desde ahora.' }
 ].map(upgrade => Object.freeze(upgrade)));
 
+export const DIFFICULTIES = Object.freeze({
+  easy: Object.freeze({ id: 'easy', name: 'Tranquila', speed: 0.82, spawn: 1.22, lives: 6, score: 0.8, bossTime: 48 }),
+  normal: Object.freeze({ id: 'normal', name: 'Brava', speed: 1, spawn: 1, lives: 5, score: 1, bossTime: 40 }),
+  hard: Object.freeze({ id: 'hard', name: 'Legendaria', speed: 1.16, spawn: 0.86, lives: 4, score: 1.35, bossTime: 36 })
+});
+export const BOSS_RAGE_RATIO = 0.5;
+
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
 const EPSILON = 1e-8;
 const BOSS_PHASES = Object.freeze({ telegraph: 0.9, charge: 0.45, vulnerable: 1.5, recover: 0.6 });
+// Phase two: Don Zumbón telegraphs less and recovers faster, but stays fair.
+const BOSS_RAGE_PHASES = Object.freeze({ telegraph: 0.62, charge: 0.36, vulnerable: 1.25, recover: 0.45 });
 const otherSide = side => side === 'left' ? 'right' : 'left';
 
 /**
@@ -28,9 +37,31 @@ const otherSide = side => side === 'left' ? 'right' : 'left';
  * A seeded random function makes spawning deterministic for tests.
  */
 export class GameModel {
-  constructor({ random = Math.random } = {}) {
+  constructor({ random = Math.random, difficulty = 'normal' } = {}) {
     this.random = random;
+    this.difficulty = 'normal';
+    this.setDifficulty(difficulty);
     this.reset('menu');
+  }
+
+  /** Only between rounds, so a running adventure keeps the rules it started with. */
+  setDifficulty(id) {
+    if (!Object.hasOwn(DIFFICULTIES, id)) return false;
+    if (this.state && !['menu', 'won', 'lost'].includes(this.state)) return false;
+    this.difficulty = id;
+    return true;
+  }
+
+  get settings() {
+    return DIFFICULTIES[this.difficulty] || DIFFICULTIES.normal;
+  }
+
+  get maxLives() {
+    return this.settings.lives;
+  }
+
+  get bossSeconds() {
+    return this.settings.bossTime;
   }
 
   reset(state = 'menu') {
@@ -39,7 +70,7 @@ export class GameModel {
     this.elapsed = 0;
     this.time = ROUND_SECONDS;
     this.score = 0;
-    this.lives = MAX_LIVES;
+    this.lives = this.maxLives;
     this.shield = 0;
     this.energy = 0;
     this.kills = 0;
@@ -137,7 +168,7 @@ export class GameModel {
     const upgrade = this.upgradeOptions.find(option => option.id === id);
     if (!upgrade) return false;
     this.perks.push(upgrade.id);
-    if (id === 'heal') this.lives = Math.min(MAX_LIVES, this.lives + 2);
+    if (id === 'heal') this.lives = Math.min(this.maxLives, this.lives + 2);
     if (id === 'shield') this.shield += 2;
     this.upgradeOptions = [];
     this.upgradeTier = 0;
@@ -161,7 +192,7 @@ export class GameModel {
     const travelSeconds = type === 'wasp' ? 2.4 - (this.wave - 3) * 0.09
       : (type === 'beetle' ? 4.5 : 3.8) - (this.wave - 1) * 0.18;
     const enemy = {
-      id: ++this.serial, side, type, progress: 0, speed: 1 / travelSeconds,
+      id: ++this.serial, side, type, progress: 0, speed: this.settings.speed / travelSeconds,
       hp: type === 'beetle' ? 2 : 1, maxHp: type === 'beetle' ? 2 : 1,
       phase: this.random() * Math.PI * 2, lane: (this.random() - 0.5) * 2,
       hitFlash: 0, warning: type === 'wasp' ? 0.65 : 0
@@ -176,18 +207,18 @@ export class GameModel {
     if (this.state !== 'playing' || !Number.isFinite(dt) || dt <= 0) return;
     let budget = Math.min(dt, 0.25);
     while (budget > EPSILON && this.state === 'playing') {
-      const campaignLeft = this.stage === 'waves' ? this.wave * WAVE_SECONDS - this.elapsed : BOSS_SECONDS - this.bossElapsed;
+      const campaignLeft = this.stage === 'waves' ? this.wave * WAVE_SECONDS - this.elapsed : this.bossSeconds - this.bossElapsed;
       const phaseLeft = this.stage === 'boss' ? this.boss.phaseDuration - this.boss.phaseTime : Infinity;
       // Short physics slices keep grace periods and warnings fair on slow frames.
       const step = Math.min(budget, 0.05, Math.max(0, campaignLeft), Math.max(0, phaseLeft));
       if (step > EPSILON) {
         this.elapsed += step;
         if (this.stage === 'boss') {
-          this.bossElapsed = Math.min(BOSS_SECONDS, this.bossElapsed + step);
+          this.bossElapsed = Math.min(this.bossSeconds, this.bossElapsed + step);
           this.boss.phaseTime += step;
           this.boss.hitFlash = Math.max(0, this.boss.hitFlash - step);
         }
-        this.time = Math.max(0, this.stage === 'boss' ? BOSS_SECONDS - this.bossElapsed : ROUND_SECONDS - this.elapsed);
+        this.time = Math.max(0, this.stage === 'boss' ? this.bossSeconds - this.bossElapsed : ROUND_SECONDS - this.elapsed);
         this.advanceWorld(step);
         budget -= step;
       }
@@ -206,8 +237,8 @@ export class GameModel {
           } else this.emitWave();
         }
       } else if (this.stage === 'boss') {
-        if (this.bossElapsed >= BOSS_SECONDS - EPSILON) {
-          this.bossElapsed = BOSS_SECONDS;
+        if (this.bossElapsed >= this.bossSeconds - EPSILON) {
+          this.bossElapsed = this.bossSeconds;
           this.time = 0;
           this.finish('lost', 'timeout');
         } else if (this.boss.phaseTime >= this.boss.phaseDuration - EPSILON) {
@@ -226,7 +257,8 @@ export class GameModel {
     this.spawnTimer -= dt;
     while (this.spawnTimer <= 0) {
       if (this.enemies.length < 12) this.spawnEnemy(this.stage === 'boss' ? 'mosquito' : undefined);
-      const base = this.stage === 'boss' ? 2.6 : [1.15, 1.03, 0.91, 0.79, 0.67, 0.56][this.wave - 1];
+      const base = (this.stage === 'boss' ? (this.boss?.enraged ? 2.0 : 2.6)
+        : [1.15, 1.03, 0.91, 0.79, 0.67, 0.56][this.wave - 1]) * this.settings.spawn;
       this.spawnTimer += this.stage === 'boss' ? base : base * (0.92 + this.random() * 0.16);
     }
     const surviving = [];
@@ -265,18 +297,18 @@ export class GameModel {
   beginBoss() {
     this.stage = 'boss';
     this.bossElapsed = 0;
-    this.time = BOSS_SECONDS;
+    this.time = this.bossSeconds;
     this.enemies = [];
     this.spawnTimer = 1.6;
-    this.lives = Math.min(MAX_LIVES, this.lives + 1);
+    this.lives = Math.min(this.maxLives, this.lives + 1);
     this.energy = MAX_ENERGY;
     this.invulnerability = Math.max(this.invulnerability, 0.7);
     this.boss = {
       hp: 32, maxHp: 32, side: 'left', phase: 'telegraph', phaseTime: 0,
       phaseDuration: BOSS_PHASES.telegraph, cycle: 1, hitFlash: 0,
-      phaseHits: 0, requiredHits: 2, blocked: false
+      phaseHits: 0, requiredHits: 2, blocked: false, enraged: false
     };
-    this.emit('bossStart', { boss: { ...this.boss }, time: BOSS_SECONDS });
+    this.emit('bossStart', { boss: { ...this.boss }, time: this.bossSeconds });
     this.emitBossPhase();
   }
 
@@ -303,7 +335,7 @@ export class GameModel {
       boss.blocked = false;
     }
     boss.phaseTime = 0;
-    boss.phaseDuration = BOSS_PHASES[boss.phase];
+    boss.phaseDuration = (boss.enraged ? BOSS_RAGE_PHASES : BOSS_PHASES)[boss.phase];
     this.emitBossPhase();
   }
 
@@ -354,7 +386,7 @@ export class GameModel {
   }
 
   awardPoints(amount) {
-    const points = Math.round(amount * (this.perks.includes('score') ? 1.25 : 1));
+    const points = Math.round(amount * (this.perks.includes('score') ? 1.25 : 1) * this.settings.score);
     this.score += points;
     return points;
   }
@@ -396,6 +428,11 @@ export class GameModel {
       side: boss.side, damage: actualDamage, hp: boss.hp, maxHp: boss.maxHp,
       phaseHits: boss.phaseHits, blocked: boss.blocked, superAttack
     });
+    if (!boss.enraged && boss.hp > 0 && boss.hp <= boss.maxHp * BOSS_RAGE_RATIO) {
+      // The current phase keeps its length; the faster rhythm starts with the next one.
+      boss.enraged = true;
+      this.emit('bossRage', { hp: boss.hp, maxHp: boss.maxHp });
+    }
   }
 
   croak() {
@@ -429,20 +466,21 @@ export class GameModel {
     this.finishReason = reason;
     if (outcome === 'won') this.awardPoints(500 + this.lives * 100);
     this.rank = outcome !== 'won' ? 'C' : this.accuracy >= 0.9 && this.damageTaken <= 2 && this.perfects >= 8 ? 'S'
-      : this.accuracy >= 0.75 && this.lives >= 3 ? 'A' : 'B';
+      : this.accuracy >= 0.75 && this.lives >= Math.min(3, this.maxLives - 1) ? 'A' : 'B';
     this.medal = { S: 'Corona del estanque', A: 'Espada de la charca', B: 'Guardián de nenúfar', C: 'Renacuajo valiente' }[this.rank];
     this.emit('finish', {
       outcome, reason, score: this.score, kills: this.kills, combo: this.maxCombo,
       lives: this.lives, accuracy: this.accuracy, rank: this.rank, medal: this.medal,
       perfects: this.perfects, bossDefeated: this.bossDefeated, perks: [...this.perks],
       shield: this.shield, totalAttacks: this.totalAttacks, superUses: this.superUses,
-      damageTaken: this.damageTaken
+      damageTaken: this.damageTaken, difficulty: this.difficulty
     });
   }
 
   snapshot() {
     return {
-      state: this.state, stage: this.stage, elapsed: this.elapsed, time: this.time,
+      state: this.state, stage: this.stage, difficulty: this.difficulty, maxLives: this.maxLives,
+      elapsed: this.elapsed, time: this.time,
       score: this.score, lives: this.lives, shield: this.shield, energy: this.energy,
       kills: this.kills, combo: this.combo, maxCombo: this.maxCombo, wave: this.wave,
       powerLevel: this.powerLevel, reach: this.reach, damage: this.damage,
