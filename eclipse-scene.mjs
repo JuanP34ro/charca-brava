@@ -339,11 +339,12 @@ function spell(ctx,s,e,g,l,moving,anchors,clock=0){
   const actualMeet=counter?stagedClash:g.meeting;
   // En la historia, la esfera llega a las ranas justo cuando reciben el golpe (4,85 s) y estalla.
   const storyOrb=s.story?(s.t>=4.35&&s.t<4.9?ease((s.t-4.35)/.5):0):1;
+  let orbAt=null;
   if(s.incoming>0&&storyOrb>0&&!counter&&!miss){
     // En la carga, la esfera nace en el cuerno y crece antes de salir.
     let t=s.story?storyOrb:s.incoming,form=1;
     if(!s.story&&e.phase==='charge'){form=ease(s.p/.55);t=s.p<.5?0:(s.p-.5)/.5*.33;}
-    const at=quad(s.origin,s.mid,stagedClash,t);
+    const at=quad(s.origin,s.mid,stagedClash,t);orbAt=at;
     const rgb=ready?gold:e.enraged&&!s.story?'255,104,170':lilac;
     const r=g.size*(.05+.1*t)*(.3+.7*form)*(moving?1+.06*Math.sin(clock*17):1);
     padLight(ctx,at,g,r,rgb,t);
@@ -359,6 +360,17 @@ function spell(ctx,s,e,g,l,moving,anchors,clock=0){
         ribbon(ctx,a,at,b,gold,2.4,.58*toward);
       }
     }
+  }
+  // Tras la segunda espada, la esfera cae de golpe hasta el cruce: las ranas golpean la energía de Don Zumbón.
+  if(counter&&!s.story&&e.move!=='dive'&&e.t<e.contactAt){
+    const u=.5-Math.sin(Math.asin(1-2*clamp((e.entry-.14)/.67))/3);
+    const k=clamp(e.t/e.contactAt), t=mix(mix(.33,.995,u),1,k*k);
+    const at=quad(s.origin,s.mid,stagedClash,t);orbAt=at;
+    const r=g.size*(.05+.1*t)*(moving?1+.06*Math.sin(clock*17):1);
+    padLight(ctx,at,g,r,gold,t);
+    beam(ctx,s.origin,s.mid,stagedClash,Math.max(0,t-.3),t,gold,r*.9,.6);
+    orb(ctx,at,r,gold,clock,true,1);
+    star(ctx,at,6+7*(1-k),gold,1);
   }
   if(s.story&&s.t>5.47&&s.t<6.28) {
     const p=ease((s.t-5.47)/.81);
@@ -377,7 +389,8 @@ function spell(ctx,s,e,g,l,moving,anchors,clock=0){
       if(!counter && e.first!==(i?'right':'left'))return;
       const contact=i?anchors.right:anchors.left;
       if(contact && (!counter || e.t>=e.contactAt)) {
-        const to=counter?actualMeet:g.meeting, c=point(contact.tip,to,.54);
+        // La primera espada lanza su hilo de luz hacia la esfera del jefe, no hacia la otra rana.
+        const to=counter?actualMeet:orbAt||g.meeting, c=point(contact.tip,to,.54);
         ribbon(ctx,contact.tip,{x:c.x,y:c.y-9},to,hues[i],4.7,.67*opacity);
       }
     });

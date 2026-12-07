@@ -6,6 +6,9 @@ const usable=a=>a?.naturalWidth>0;
 const color=(s,a)=>'rgba('+s+','+clamp(a)+')';
 export const GOLD='255,202,117',BLUE='104,226,255';
 const activePhase=['charge','window','counter','miss'];
+/** Giro (radianes) que levanta la espada hacia Don Zumbón, que vuela por encima de las ranas.
+ *  Positivo = hacia el cielo; se aplica con el espejo de cada rana para que las dos miren arriba. */
+export const AIM={look:.11,wave:{left:.36,right:.44},dive:.17,miss:.12};
 export function playerPose(e,g,side,clock,story,inAir,align=true) {
   const idx=side===LEFT?0:1, anchor=idx?g.right:g.left, mirror=idx?-1:1;
   const elapsed=e.visualTime-(e.swings?.[side]??-99);
@@ -25,22 +28,29 @@ export function playerPose(e,g,side,clock,story,inAir,align=true) {
       sx=1.006;
     } else{
       frame=3;
-      lunge=(side===LEFT?.027:.06)*(1-ease((elapsed-contact-hold)/.25));
-      angle=side===LEFT?-.045*(1-ease((elapsed-contact-hold)/.25)):.017;
+      const back=1-ease((elapsed-contact-hold)/.25);
+      lunge=(side===LEFT?.027:.06)*back;
+      // La recuperación baja la espada desde arriba: sigue mirando al jefe.
+      angle=-mirror*(side===LEFT?.20:.24)*back;
     }
   } else if(e.move==='dive'&&side===LEFT&&(e.phase==='charge'||e.phase==='window')){
     frame=1;sy=.951;lunge=-.016;
   } else if(e.phase==='miss'){
     const q=clamp(e.t/.48);
-    frame=3;lunge=-.065*Math.sin(q*Math.PI);angle=-.12*Math.sin(q*Math.PI);
+    // La onda las empuja hacia atrás, cada una hacia fuera.
+    frame=3;lunge=-.065*Math.sin(q*Math.PI);angle=-mirror*AIM.miss*Math.sin(q*Math.PI);
   } else if(!story)sy=1+Math.sin(clock*4.4+idx)*.01;
+  // En guardia, el cuerpo se echa un poco atrás y la mirada sube hacia Don Zumbón.
+  if(frame===0||frame===1)angle-=mirror*AIM.look;
   if(e.move==='dive'&&side===LEFT && activePhase.includes(e.phase)){
     const take=e.phase==='charge'?ease(e.t/.48):
       e.phase==='counter'?1-ease((e.t-.65)/.49):e.phase==='miss'?1-ease((e.t-.43)/.34):1;
     lunge-=.20*take;
-    if(frame===2)angle=.29;
+    // Solar recibe el picado con la espada hacia arriba, contra el cuerno que baja.
+    if(frame===2)angle=-mirror*AIM.dive;
   }
-  if(e.move==='wave'&&e.phase==='counter'&&frame===2)angle=.24;
+  // En la onda, las dos estocadas suben hacia la esfera y el jefe: se cruzan por encima de las cabezas.
+  if(e.move!=='dive'&&frame===2)angle=-mirror*AIM.wave[side];
   const pose={ idx,side,mirror,frame,anchor,x:anchor.x+mirror*g.size*lunge,
     y:anchor.y+(y*g.size)-(inAir||0),w:g.size*reach*sx,sy,angle,
     color:idx?BLUE:GOLD,elapsed,active:frame>0 };
