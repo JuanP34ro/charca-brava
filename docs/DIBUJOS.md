@@ -1,11 +1,13 @@
 # Dibujos nuevos para el Eclipse: lista y prompts
 
-Ahora el código hace dos apaños con los dibujos actuales:
+**Estado:** los 4 dibujos imprescindibles (11 imágenes) ya están en el juego. Los opcionales (5 y 6) siguen pendientes.
 
-- Solar y Lunar están dibujadas de perfil. Para que miren a Don Zumbón, el código les inclina la cabeza.
-- Para la escena de la historia, el código tumba y tiñe las ranas normales.
+Para volver a montarlos, por ejemplo si cambias una pose, ejecuta `python3 tools/montar_poses.py CARPETA_CON_LOS_PNG`. Crea:
 
-Con estos dibujos todo se vería más natural.
+- `solar-poses-up.webp` y `lunar-poses-up.webp`.
+- `frog-fallen.webp`, `frog-kneel.webp` y `frog-ascend.webp`.
+
+También actualiza los puntos de pies, empuñadura y punta en `duel-rig.mjs`. La cruz de cada espada está medida a mano dentro del script (`HILT`): si cambia el dibujo, hay que medirla otra vez.
 
 ## Cómo generarlos
 
@@ -21,7 +23,7 @@ Con estos dibujos todo se vería más natural.
 - Medidas finales (las monto yo):
   - Tiras de **1720×316 px**: 4 casillas de 430×316.
   - Los pies, en la línea **y = 311** de cada casilla.
-  - La rana mide unos 250 px de alto. Es la misma escala que `solar-poses.webp` y `lunar-poses.webp`.
+  - La rana mide unos 250 px de alto. Es la misma escala que las poses antiguas (el script monta ahora casillas de 645×474, a 1,5×).
 
 Los prompts están en inglés porque los generadores de imágenes lo entienden mejor. Pega primero el **estilo común** y después el prompt de cada dibujo.
 
@@ -101,9 +103,10 @@ A magical golden sun emblem with soft long rays, glowing, painterly game-UI styl
 A magical pearl-white crescent moon with a soft cyan glow and a few tiny stars, painterly game-UI style, no face, centered, transparent background.
 ```
 
-## Qué hacer después
+## Cómo se usan en el juego
 
-Sube las imágenes a `assets/` con esos nombres o pásamelas. Yo las recorto, las coloco en la línea de los pies y cambio el código para usarlas:
-
-- Con las tiras 1 y 2 sobra la inclinación de cabeza por código.
-- Con las 3 y 4, la historia usa los dibujos de verdad en lugar de rotar las poses actuales.
+- **Tiras 1 y 2:** ya no hace falta inclinar la cabeza por código. Solo se añade un pequeño giro en la estocada y en la recuperación.
+- **3 y 4, la historia:**
+  1. Las ranas quedan tumbadas, con la cabeza hacia fuera.
+  2. Cuando salen el sol y la luna, se arrodillan de cara a su compañera.
+  3. Se elevan teñidas de oro (Solar) y de azul (Lunar).

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makePondStage } from '../pond-depth.mjs';
 import { eclipseGeometry,eclipseShot } from '../eclipse-shots.mjs';
-import { playerPose,duelPosePoints,crossPlan,headAim } from '../duel-actors.mjs';
+import { playerPose,duelPosePoints,crossPlan } from '../duel-actors.mjs';
 // Don Zumbón vuela por encima de las ranas: sus espadas deben subir hacia él, no ir de lado hacia la compañera.
 function layout(width,height){
  const arena=height-298,l={width,height,x:width/2,y:130+arena*.54,size:Math.min(width*.64,arena*.72,420),top:130};
@@ -22,11 +22,13 @@ for(const [w,h] of [[320,568],[375,667],[390,664],[390,844],[430,926]])test('Ecl
  assert.ok(rise(duelPosePoints(playerPose(dive,g,'left',0,false,0)))>40,'Solar recibe el picado con la espada hacia arriba');
  const guard={phase:'charge',move:'wave',visualTime:5,t:.5,swings:{left:null,right:null}};
  const l=playerPose(guard,g,'left',0,false,0),r=playerPose(guard,g,'right',0,false,0);
- assert.ok(l.angle<0&&r.angle>0,'en guardia, las dos se echan atrás para mirar arriba');
- // Miran a la cara de Don Zumbón: la cabeza se inclina hacia él; en la estocada vuelve al dibujo.
+ // Los dibujos miran hacia arriba: en guardia, las espadas apuntan al cielo y hacia el centro, sin giros raros.
+ const gl=duelPosePoints(l),gr=duelPosePoints(r);
+ assert.ok(rise(gl)>50&&rise(gr)>50,'en guardia, las espadas apuntan al cielo');
+ assert.ok(gl.tip.x>gl.hilt.x&&gr.tip.x<gr.hilt.x,'y hacia Don Zumbón, no hacia fuera');
+ assert.ok(Math.abs(l.angle)<.01&&Math.abs(r.angle)<.01,'la guardia es el dibujo tal cual');
  const boss=eclipseShot({phase:'window',t:.5,duration:1.45,hp:5},g,{moving:false}).boss;
  const face={x:boss.x-boss.size*.039,y:boss.y-boss.size*.236};
  assert.ok(face.y<Math.min(l.y,r.y)-g.size*.3,'la cara del jefe queda por encima de las ranas');
- assert.ok(headAim(l,face)>.15&&headAim(r,face)>.15,'las dos levantan la cabeza hacia el jefe');
- assert.equal(headAim(playerPose(wave,g,'left',0,false,0),face),0);
+ assert.ok(face.y<Math.min(gl.tip.y,gr.tip.y),'Don Zumbón vuela por encima de las espadas');
 });

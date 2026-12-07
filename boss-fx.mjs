@@ -11,7 +11,7 @@
  * texturas precalculadas y mezcla aditiva, y las siluetas se calculan una vez.
  */
 import { glowSprite } from './fx.mjs?v=blade-1';
-import { crossPlan, forecastSolar } from './duel-actors.mjs?v=duelo-5';
+import { crossPlan, forecastSolar } from './duel-actors.mjs?v=duelo-6';
 
 const TAU = Math.PI * 2;
 const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));

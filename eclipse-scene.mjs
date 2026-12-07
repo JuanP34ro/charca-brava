@@ -1,9 +1,9 @@
-import { GOLD, playerPose, duelPosePoints, bladeIntersection, crossPlan, divePose, paintFrogSprite, paintDiveSprite, bladeStreak, headAim } from './duel-actors.mjs?v=duelo-5';
-import { DIVE_RIG } from './duel-rig.mjs';
+import { GOLD, playerPose, duelPosePoints, bladeIntersection, crossPlan, divePose, paintFrogSprite, paintDiveSprite, bladeStreak } from './duel-actors.mjs?v=duelo-6';
+import { DIVE_RIG, STORY_RIG } from './duel-rig.mjs?v=duelo-6';
 import { drawGlow as glowUnsafe, drawTinted } from './fx.mjs?v=blade-1';
 import { computeFrogPose } from './frog-animation.mjs?v=pond-1';
 import { eclipseGeometry, eclipseShot, clamp, ease, mix, quad, point } from './eclipse-shots.mjs';
-import { silhouette, starLines, COLORS } from './boss-fx.mjs?v=duelo-5';
+import { silhouette, starLines, COLORS } from './boss-fx.mjs?v=duelo-6';
 export { eclipseGeometry, eclipseShot };
 
 function drawGlow(ctx,...args){ctx.save();glowUnsafe(ctx,...args);ctx.restore();}
@@ -218,47 +218,75 @@ function starLanes(ctx,g,l,s,moving,frogs={}) {
     }
   });
 }
-/** Historia del Eclipse (segundos): la onda derriba a las ranas, quedan tumbadas a oscuras,
- *  el sol y la luna del eclipse les mandan su luz, las levantan y se transforman en Solar y Lunar. */
-export const STORY_BEATS=Object.freeze({knock:4.85,landed:5.42,call:7.95,lift:8.45,transform:9.24});
-const ACTION_ANCHOR={5:[.545,.800],6:[.485,.907]};
+/** Historia del Eclipse (segundos): la onda derriba a las ranas y quedan tumbadas a oscuras. Al salir el sol
+ *  y la luna se ponen de rodillas y miran la luz; la luz las eleva y las transforma en Solar y Lunar. */
+export const STORY_BEATS=Object.freeze({knock:4.85,landed:5.42,call:7.95,kneel:8.05,lift:8.6,transform:9.24});
+// Si falta un dibujo de la historia, se usa una pose de frog-actions-v2.png (6: susto, 5: salto).
+const STORY_FALLBACK={fallen:6,kneel:6,ascend:5}, ACTION_ANCHOR={5:[.545,.800],6:[.485,.907]};
+/** Capa de una rana de la historia: dibujo, opacidad y punto de apoyo (x,y) en pantalla.
+ *  La tumbada tiene la cabeza hacia fuera; de rodillas y al elevarse mira a su compañera y a la luz. */
+function storyLayer(key,out,S,alpha,x,y,rot=0){
+  const R=STORY_RIG[key], mirror=key==='kneel'?out:-out, w=R.size*S, h=w*R.aspect;
+  const local=([u,v])=>{const dx=mirror*(u-R.ground[0])*w,dy=(v-R.ground[1])*h;
+    return {x:x+dx*Math.cos(rot)-dy*Math.sin(rot),y:y+dx*Math.sin(rot)+dy*Math.cos(rot)};};
+  const a=x+mirror*(0-R.ground[0])*w, b=x+mirror*(1-R.ground[0])*w;
+  return {key,alpha,x,y,rot,mirror,w,h,chest:local(R.chest),box:{x0:Math.min(a,b),x1:Math.max(a,b)}};
+}
 export function plainFrogPose(side,l,g,t,moving){
   const B=STORY_BEATS;
   if(t<B.knock||t>B.transform+.45)return null;
   const base=computeFrogPose(side,l,{clock:0});
   const out=side==='left'?-1:1, size=g.size, S=base.drawSize;
-  const q=clamp((t-B.knock)/(B.landed-B.knock));
-  const knock=ease(q), rise=ease((t-B.lift)/(B.transform-B.lift));
-  const lying=knock*(1-rise);
-  // Vuelo en arco hacia fuera, con rebote al caer; reducir movimiento lo quita.
+  const q=clamp((t-B.knock)/(B.landed-B.knock)), knock=ease(q);
+  const kneel=ease((t-B.kneel)/.25), rise=ease((t-B.lift)/(B.transform-B.lift));
+  const lying=knock*(1-kneel);
+  // Tumbadas a cada lado del centro: la cabeza hacia fuera y los pies sin tocarse.
+  const F=STORY_RIG.fallen, rest=g.x+out*((1-F.ground[0])*F.size*S+S*.03);
+  // Salen despedidas en arco, casi de pie, y caen de espaldas con un rebote; reducir movimiento lo quita.
   const arc=moving?Math.sin(q*Math.PI)*size*.13:0;
   const bounce=moving&&t>B.landed?Math.abs(Math.sin((t-B.landed)*12))*Math.exp(-(t-B.landed)*7)*size*.035:0;
-  // La onda las tumba de espaldas, con la cabeza hacia fuera (lejos del golpe), panza arriba.
-  const rot=out*1.55*lying;
-  const x=base.x+out*size*.05*lying;
-  const y=base.y-arc-bounce-S*.19*Math.sin(Math.abs(rot))-rise*size*.20;
-  const frame=rise>.35?5:6;
-  const chest={x:x+S*.33*Math.sin(rot),y:y-S*.33*Math.cos(rot)};
-  return {side,out,base,S,x,y,rot,frame,lying,rise,chest,mirror:base.mirror,
-    alpha:1-ease((t-B.transform)/.4),ground:base.y};
+  const hero=out<0?g.left:g.right;
+  const layers=[];
+  if(kneel<1)layers.push(storyLayer('fallen',out,S,1-kneel,mix(base.x,rest,knock),base.y-arc-bounce,-out*1.2*(1-knock)));
+  if(kneel>0&&rise<1)layers.push(storyLayer('kneel',out,S,kneel*(1-ease(rise/.3)),rest,base.y));
+  if(rise>0)layers.push(storyLayer('ascend',out,S,ease(rise/.3),mix(rest,hero.x,.6*rise),base.y-rise*size*.20));
+  const main=layers.reduce((a,b)=>b.alpha>a.alpha?b:a), sum=layers.reduce((n,c)=>n+c.alpha,0)||1;
+  const chest={x:layers.reduce((n,c)=>n+c.chest.x*c.alpha,0)/sum,y:layers.reduce((n,c)=>n+c.chest.y*c.alpha,0)/sum};
+  return {side,out,S,layers,main:main.key,x:main.x,y:main.y,box:main.box,chest,lying,kneel,rise,
+    ground:base.y,alpha:1-ease((t-B.transform)/.4)};
 }
 function plainFrogs(l,g,s,moving){
   if(!s.story)return {};
   return {left:plainFrogPose('left',l,g,s.t,moving),right:plainFrogPose('right',l,g,s.t,moving)};
 }
-function paintPlainFrog(ctx,img,f,t){
-  if(!f||f.alpha<.01||!has(img))return;
+function paintPlainFrog(ctx,sprites,f,t){
+  if(!f||f.alpha<.01)return;
   const B=STORY_BEATS, i=f.side==='left'?0:1;
-  const cw=img.naturalWidth/4,ch=img.naturalHeight/2,[ax,ay]=ACTION_ANCHOR[f.frame];
-  // Sombra: ancha cuando está tumbada, pequeña cuando la luz la eleva.
-  contactShadow(ctx,f.x+f.out*f.S*.30*f.lying,f.ground+2,f.S*(.22+.18*f.lying)*(1-.45*f.rise),f.S*.045,.55*f.alpha);
-  // Luz que la envuelve mientras sube.
-  if(f.rise>.01)drawGlow(ctx,hues[i],f.chest.x,f.chest.y,f.S*(.35+.3*f.rise),.55*f.rise*f.alpha,.02);
-  let rgb='12,18,50',amount=.72*f.lying*clamp((t-B.knock-.25)/.6);
-  if(f.rise>0){rgb=t>B.transform-.25?'255,252,240':hues[i];amount=t>B.transform-.25?mix(.75,1,ease((t-B.transform+.25)/.25)):.75*f.rise;}
-  ctx.save();ctx.globalAlpha*=f.alpha;ctx.translate(f.x,f.y);ctx.rotate(f.rot);ctx.scale(f.mirror,1);
-  drawTinted(ctx,img,(f.frame%4)*cw,Math.floor(f.frame/4)*ch,cw,ch,-ax*f.S,-ay*f.S,f.S,f.S,rgb,amount);
-  ctx.restore();
+  // Sombra: larga cuando está tumbada, pequeña cuando la luz la eleva.
+  contactShadow(ctx,f.lying>.5?f.chest.x:f.x,f.ground+2,f.S*(.24+.2*f.lying)*(1-.45*f.rise),f.S*.045,.55*f.alpha);
+  // La luz del sol o de la luna la envuelve: tenue de rodillas, fuerte al elevarse.
+  const lit=ease((t-(B.lift-.15))/.25);
+  if(lit>.01)drawGlow(ctx,hues[i],f.chest.x,f.chest.y,f.S*(.32+.3*f.rise),(.25+.3*f.rise)*lit*f.alpha,.02);
+  for(const c of f.layers){
+    if(c.alpha<.01)continue;
+    let rgb='12,18,50',amount=0;
+    if(c.key==='fallen')amount=.72*clamp((t-B.knock-.25)/.6);
+    else if(c.key==='kneel'){rgb=lit>.5?hues[i]:rgb;amount=lit>.5?.35*(lit-.5)*2:.4*(1-lit*2);}
+    else{
+      const flash=t>B.transform-.25;
+      rgb=flash?'255,252,240':hues[i];amount=flash?mix(.75,1,ease((t-B.transform+.25)/.25)):.3+.45*f.rise;
+    }
+    const img=sprites[c.key];
+    ctx.save();ctx.globalAlpha*=f.alpha*c.alpha;ctx.translate(c.x,c.y);ctx.rotate(c.rot);ctx.scale(c.mirror,1);
+    if(has(img)){
+      const R=STORY_RIG[c.key];
+      drawTinted(ctx,img,0,0,img.naturalWidth,img.naturalHeight,-R.ground[0]*c.w,-R.ground[1]*c.h,c.w,c.h,rgb,amount);
+    }else if(has(sprites.actions)){
+      const img=sprites.actions, frame=STORY_FALLBACK[c.key], cw=img.naturalWidth/4, ch=img.naturalHeight/2, [ax,ay]=ACTION_ANCHOR[frame];
+      drawTinted(ctx,img,(frame%4)*cw,Math.floor(frame/4)*ch,cw,ch,-ax*f.S,-ay*f.S,f.S,f.S,rgb,amount);
+    }
+    ctx.restore();
+  }
 }
 function crescent(ctx,x,y,r,tilt,fill){
   // Luna creciente: el círculo exterior menos otro igual desplazado.
@@ -309,21 +337,12 @@ function cosmos(ctx,s,g,frogs,sky,clock,moving){
     ctx.restore();
   }
 }
-/** Mirada de cada rana: sigue a Don Zumbón con suavidad; en la estocada la cabeza vuelve al dibujo. */
-const gaze={left:{v:0,at:null},right:{v:0,at:null}};
-function steer(side,want,clock){
-  const q=gaze[side];
-  const dt=q.at===null||clock<q.at?1:Math.min(.1,clock-q.at);
-  q.at=clock;q.v+=(want-q.v)*(1-Math.exp(-dt*9));
-  return q.v;
-}
-function heroes(ctx,s,e,g,sprites,clock,moving,drawOriginal,target=null){
+function heroes(ctx,s,e,g,sprites,clock,moving,drawOriginal){
   if(s.heroic<=.002)return {};
   const anchors={};
   ['left','right'].forEach((side,i)=>{
     const a=i?g.right:g.left, rgb=hues[i];
     const pose=playerPose(e,g,side,clock,s.story,s.landing);
-    pose.look=steer(side,headAim(pose,target),clock);
     const points=duelPosePoints(pose);
     anchors[side]={...points,pose};
     contactShadow(ctx,pose.x,pose.y+s.landing+2,g.size*.161,g.size*.036,.57*s.heroic);
@@ -610,8 +629,8 @@ export function drawEclipse(ctx,e,l,sprites,{clock,moving,cache,source,drawOrigi
     drawOriginal(s.original,'left',padDy);
     drawOriginal(s.original,'right',padDy*.54);
   }
-  paintPlainFrog(ctx,sprites.actions,frogs.left,s.t);
-  paintPlainFrog(ctx,sprites.actions,frogs.right,s.t);
+  paintPlainFrog(ctx,sprites,frogs.left,s.t);
+  paintPlainFrog(ctx,sprites,frogs.right,s.t);
   const time=s.t;
   if(s.story&&time>5.51&&time<6.24&&moving){
     const f=ease((time-5.51)/.73);
@@ -623,9 +642,8 @@ export function drawEclipse(ctx,e,l,sprites,{clock,moving,cache,source,drawOrigi
   starLanes(ctx,g,l,s,moving,frogs);
   const sky=view&&director.skyDisc?director.skyDisc(view):{x:g.x,y:s.boss.shadowY-s.boss.altitude-s.boss.size*.34,r:Math.min(g.size*.26,s.boss.size*.19)};
   cosmos(ctx,s,g,frogs,sky,clock,moving);
-  // Las ranas miran a la cara de Don Zumbón o, en el picado, a su cuerno.
-  const target=ending?null:d&&d.alpha>.5?d.horn:b.alpha>.1?{x:b.x-b.size*.039,y:b.y-b.size*.236}:null;
-  const anchors=heroes(ctx,s,e,g,sprites,clock,moving,drawOriginal,target);
+  // Los dibujos de Solar y Lunar ya miran hacia arriba, a Don Zumbón.
+  const anchors=heroes(ctx,s,e,g,sprites,clock,moving,drawOriginal);
   spell(ctx,s,e,g,l,moving,anchors,clock);
   if(d)diveEffects(ctx,d,e,g,moving,true);
   if(view)director.drawFront(ctx,view,clock);
