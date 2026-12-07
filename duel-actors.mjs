@@ -1,5 +1,5 @@
 import { clamp,ease,mix,point,quad } from './eclipse-shots.mjs';
-import { DIVE_RIG, POSE_RIG } from './duel-rig.mjs?v=duelo-8';
+import { DIVE_RIG, POSE_RIG } from './duel-rig.mjs?v=duelo-9';
 
 const LEFT='left';
 const usable=a=>a?.naturalWidth>0;

@@ -11,7 +11,7 @@
  * texturas precalculadas y mezcla aditiva, y las siluetas se calculan una vez.
  */
 import { glowSprite } from './fx.mjs?v=blade-1';
-import { crossPlan, forecastSolar } from './duel-actors.mjs?v=duelo-8';
+import { crossPlan, forecastSolar } from './duel-actors.mjs?v=duelo-9';
 /** Número fijo entre 0 y 1 para cada semilla: los destellos cambian de sitio sin parpadear al azar. */
 const hash = k => { const n = Math.sin(k * 12.9898) * 43758.5453; return n - Math.floor(n); };
 

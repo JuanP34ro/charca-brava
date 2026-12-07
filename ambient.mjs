@@ -2,10 +2,10 @@
  * Charca Brava · escenario vivo.
  * Fondo en caché (una sola imagen por fotograma), color de ambiente por oleada,
  * destellos y reflejo de la luna en el agua, niebla, peces bajo la superficie,
- * luciérnagas, lluvia y tormenta con relámpagos. Todo es determinista respecto
+ * luciérnagas, libélulas, algún pez que salta, lluvia y tormenta con relámpagos. Todo es determinista respecto
  * al reloj del juego salvo los relámpagos, que llevan su propio temporizador.
  */
-import { glowSprite, drawGlow } from './fx.mjs';
+import { glowSprite, drawGlow } from './fx.mjs?v=blade-1';
 
 const TAU = Math.PI * 2;
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
@@ -14,6 +14,7 @@ const hash = n => fract(Math.sin(n * 127.1 + 311.7) * 43758.5453);
 
 // Zonas de la ilustración pond.webp en coordenadas normalizadas de la imagen.
 const MOON_REFLECTION = { u: 0.655, v0: 0.16, v1: 0.36 };
+const MOON = { u: 0.655, v: 0.042, r: 31 }; // la luna del cuadro (radio en píxeles de la imagen)
 const PAD = { u: 0.5, v: 0.537, ru: 0.189, rv: 0.084 };
 const WATER_BANDS = [
   { u0: 0.12, u1: 0.88, v0: 0.18, v1: 0.42 },
@@ -79,6 +80,12 @@ export class Ambient {
     return { x: c.ox + u * c.iw * c.scale, y: c.oy + v * c.ih * c.scale };
   }
 
+  /** La luna pintada en el cuadro, en pantalla (en vertical suele quedar en el borde). */
+  paintedMoon() {
+    const p = this.toScreen(MOON.u, MOON.v);
+    return { x: p.x, y: p.y, r: MOON.r * this.cover.scale };
+  }
+
   /** Elipse del nenúfar central en pantalla. */
   pad() {
     const c = this.toScreen(PAD.u, PAD.v), s = this.cover.scale;
@@ -121,13 +128,14 @@ export class Ambient {
   }
 
   /** Capa de fondo: imagen, tinte, luna, destellos, niebla y peces. */
-  drawBase(ctx, { clock, phase }) {
+  drawBase(ctx, { clock, phase, calm = false }) {
     const { width, height } = this;
     if (this.cache) ctx.drawImage(this.cache, 0, 0, width, height);
     const m = this.mood;
     if (m.tint) { ctx.fillStyle = `rgba(${m.tint},${m.tintAlpha})`; ctx.fillRect(0, 0, width, height); }
     ctx.save();
     this.drawFish(ctx, clock);
+    if (!calm && (phase === 'menu' || phase === 'waves')) this.drawJumpingFish(ctx, clock, phase);
     ctx.globalCompositeOperation = 'lighter';
     this.drawMoonShimmer(ctx, clock, m);
     this.drawGlints(ctx, clock, m);
@@ -212,6 +220,101 @@ export class Ambient {
       }
     }
     ctx.globalAlpha = 1;
+  }
+
+  /**
+   * De vez en cuando un pez salta en el agua del fondo (lejos del nenúfar), con su salpicadura
+   * al salir y al caer. Cada salto cae en otro sitio, pero todo depende solo del reloj.
+   */
+  drawJumpingFish(ctx, clock, phase) {
+    const PERIOD = 8.5, START = 2.6, LEAP = .62, AFTER = .55;
+    const n = Math.floor(clock / PERIOD), t = clock - n * PERIOD - START;
+    if (t < 0 || t > LEAP + AFTER) return;
+    // En el menú salta a los lados, lejos de los textos; en las oleadas, en el agua del fondo.
+    const menu = phase === 'menu', v = menu ? .27 + .1 * hash(n * 1.7 + 3) : .3 + .1 * hash(n * 1.7 + 3);
+    const x0 = this.width * (menu ? (hash(n + 13) > .5 ? .8 : .1) + .1 * hash(n * 3.1 + 7) : .2 + .6 * hash(n * 3.1 + 7));
+    const y0 = this.toScreen(.5, v).y;
+    const s = this.cover.scale * (.62 + v * .9), dir = menu ? (x0 > this.width / 2 ? 1 : -1) : hash(n + 11) > .5 ? 1 : -1;
+    const span = 62 * s, rise = 42 * s, koi = hash(n + 5.3) > .45;
+    const splash = (x, k, big) => {
+      if (k <= 0 || k >= 1) return;
+      ctx.globalAlpha = .5 * (1 - k); ctx.strokeStyle = '#c9fff0'; ctx.lineWidth = 1.2;
+      const r = (6 + 22 * k) * s * (big ? 1.2 : 1);
+      ctx.beginPath(); ctx.ellipse(x, y0, r, r * .3, 0, 0, TAU); ctx.stroke();
+      ctx.fillStyle = '#e4fff7';
+      for (let i = 0; i < 6; i++) {
+        const a = Math.PI * (1.15 + .7 * hash(n * 9 + i)), sp = (14 + 18 * hash(n + i * 2.3)) * s;
+        const px = x + Math.cos(a) * sp * k * 1.4, py = y0 + Math.sin(a) * sp * k * 2 + 60 * s * k * k;
+        ctx.globalAlpha = .7 * (1 - k);
+        ctx.beginPath(); ctx.arc(px, py, Math.max(.8, 1.6 * s), 0, TAU); ctx.fill();
+      }
+    };
+    ctx.save();
+    const xIn = x0 - dir * span / 2, xOut = x0 + dir * span / 2;
+    splash(xIn, t / .5, false);
+    splash(xOut, (t - LEAP) / AFTER, true);
+    if (t < LEAP) {
+      const q = t / LEAP, x = xIn + dir * span * q, y = y0 - 4 * rise * q * (1 - q);
+      // Espejo primero: así la panza queda siempre abajo y la cabeza mira hacia donde va.
+      const angle = Math.atan2(-4 * rise * (1 - 2 * q), span);
+      const len = 30 * s, tail = Math.sin(clock * 30) * .35;
+      ctx.translate(x, y); ctx.scale(dir, 1); ctx.rotate(angle);
+      ctx.globalAlpha = Math.min(1, q * 9, (1 - q) * 9);
+      ctx.fillStyle = koi ? '#ff9b5c' : '#9fc9c2';
+      ctx.beginPath(); ctx.ellipse(0, 0, len * .5, len * .17, 0, 0, TAU); ctx.fill();
+      ctx.save(); ctx.translate(-len * .45, 0); ctx.rotate(tail);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-len * .3, -len * .19); ctx.lineTo(-len * .22, 0); ctx.lineTo(-len * .3, len * .19); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = koi ? '#fff2e0' : '#e8fffa'; ctx.globalAlpha *= .75;
+      ctx.beginPath(); ctx.ellipse(len * .06, len * .05, len * .26, len * .06, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#04161a'; ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(len * .32, -len * .03, Math.max(.8, len * .035), 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Libélulas que cruzan zumbando por el fondo: vuelo a tirones (se paran y salen disparadas)
+   * y alas que vibran. Pequeñas, translúcidas y de color agua, para no confundirlas con bichos.
+   */
+  drawDragonflies(ctx, clock, phase, calm = false) {
+    if (calm || this.mood.rain > 0 || !(phase === 'menu' || phase === 'waves')) return;
+    const count = phase === 'menu' ? 2 : 1;
+    ctx.save();
+    for (let i = 0; i < count; i++) {
+      const period = 12 + i * 5, duration = 4.6, local = clock + i * 6.1;
+      const n = Math.floor(local / period), t = local - n * period;
+      if (t > duration) continue;
+      const q = t / duration;
+      const prog = q - Math.sin(q * TAU * 3) / (TAU * 3) * .92;
+      const dir = hash(n * 2 + i + .5) > .5 ? 1 : -1;
+      const yBase = this.height * (phase === 'menu' ? .3 + .16 * hash(n * 5 + i * 3) : .24 + .1 * hash(n * 5 + i * 3));
+      const x = dir > 0 ? -30 + (this.width + 60) * prog : this.width + 30 - (this.width + 60) * prog;
+      const y = yBase + Math.sin(q * TAU * 1.2 + i * 2) * this.height * .03 + Math.sin(clock * 6 + i) * 1.2;
+      const size = (phase === 'menu' ? 17 : 13) * (.9 + .25 * hash(i + 2.2));
+      ctx.save();
+      ctx.translate(x, y); ctx.scale(dir, 1); ctx.rotate(Math.sin(clock * 2.3 + i) * .06);
+      ctx.globalAlpha = Math.min(1, q * 10, (1 - q) * 10) * (phase === 'menu' ? .95 : .7);
+      // Vista desde arriba: dos pares de alas largas (las de delante un poco hacia la cabeza)
+      // que vibran, abdomen fino, tórax y cabeza con ojos claros.
+      const flap = .78 + .22 * Math.sin(clock * 62 + i * 1.7), wing = size * .56 * flap;
+      ctx.fillStyle = 'rgba(214,246,255,.36)';
+      for (const [wx, lean] of [[.2, .28], [.06, -.22]]) {
+        for (const up of [-1, 1]) {
+          ctx.beginPath();
+          ctx.ellipse(wx * size + Math.sin(lean) * wing / 2, up * Math.cos(lean) * wing / 2, size * .075, wing / 2, -up * lean, 0, TAU);
+          ctx.fill();
+        }
+      }
+      const color = i % 2 ? '#6fa6ff' : '#37d3c4';
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.2, size * .08);
+      ctx.beginPath(); ctx.moveTo(-size * .62, 0); ctx.lineTo(size * .14, 0); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(size * .19, 0, size * .12, size * .075, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#c9fbff';
+      ctx.beginPath(); ctx.arc(size * .34, 0, size * .075, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   /** Luciérnagas con brillo (o brasas rojas si el jefe está furioso). */

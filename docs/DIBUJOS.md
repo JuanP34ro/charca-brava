@@ -1,6 +1,6 @@
 # Dibujos nuevos para el Eclipse: lista y prompts
 
-**Estado:** ya están en el juego los 4 dibujos imprescindibles (11 imágenes) y la segunda tanda (golpeadas y victoria, 4 imágenes). Faltan la tercera tanda (Don Zumbón golpeado y derrotado, 2 imágenes) y los opcionales (5 y 6).
+**Estado:** ya están en el juego los 4 dibujos imprescindibles (11 imágenes) y la segunda tanda (golpeadas y victoria, 4 imágenes). Faltan la tercera tanda (Don Zumbón golpeado y derrotado, 2 imágenes), la cuarta (escenario: sol y luna, plantas en primer plano y flores de loto) y el opcional 5.
 
 Para volver a montarlos, por ejemplo si cambias una pose, ejecuta `python3 tools/montar_poses.py CARPETA_CON_LOS_PNG [OTRA_CARPETA…]`. Crea:
 
@@ -148,23 +148,87 @@ The royal beetle boss from the attached reference: a purple armored beetle with 
 The royal beetle boss from the attached reference (purple armored beetle with a golden crescent horn, a golden crown and translucent violet wings). Rearing up on its hind legs, wings spread fully open, roaring with its mouth open, the crown and horn glowing, cracks of violet energy across the armor. Front view, slightly from below so it looks huge and menacing.
 ```
 
-### 6. El sol y la luna (2 imágenes de 512×512 → `cosmos-sun.webp`, `cosmos-moon.webp`)
+El 6 (el sol y la luna) ha pasado a la cuarta tanda, más abajo.
+
+## Cuarta tanda: el escenario
+
+Ahora el menú tiene una luna detrás del título (la cruza la silueta de Don Zumbón), el Eclipse pinta el sol y la luna con formas sencillas y la charca no tiene nada en primer plano. Con estos dibujos el escenario se vería pintado a mano, como el fondo.
+
+- **Referencia:** adjunta `assets/pond.webp` (el fondo de la charca) y pega el **estilo del escenario** delante de cada prompt (no el estilo común, que es para personajes).
+- **Una pieza por imagen**, fondo transparente o verde croma `#00ff00` liso, sin texto ni marco.
+- Nombres de archivo: los que pone en cada título.
+
+### Estilo del escenario (pegar delante de cada prompt de esta tanda)
 
 ```
-A magical golden sun emblem with soft long rays, glowing, painterly game-UI style, no face, centered, transparent background.
+Painterly fantasy game art in the exact style, palette and lighting of the attached night pond illustration: deep teal and blue night, soft magical glow, warm moonlight, gentle bioluminescent accents, smooth brush shading with crisp clean silhouettes. A single isolated asset, centered, nothing cropped, generous empty margin. Transparent background (or flat pure #00ff00 green if transparency is not possible). No text, no frame, no characters, no ground shadow.
+```
+
+### 6. El sol y la luna (3 imágenes de 1024×1024)
+
+- `cosmos-sun.webp`: el sol que sale del eclipse en la historia y al amanecer.
+- `cosmos-moon.webp`: la luna creciente de la historia, la que se lleva a Lunar.
+- `menu-moon.webp`: la luna llena que hay detrás del título del menú.
+
+```
+A magical golden sun: a glowing warm disc with soft long rays fanning out, hand-painted texture, a bright cream-white core fading to gold and amber at the edge. No face. Round and centered.
 ```
 
 ```
-A magical pearl-white crescent moon with a soft cyan glow and a few tiny stars, painterly game-UI style, no face, centered, transparent background.
+A magical pearl-white crescent moon with a soft cool cyan glow and three or four tiny twinkling stars around it, hand-painted texture. No face. The crescent opens to the right.
 ```
 
-## Cómo se usan en el juego
+```
+A big full moon exactly like the one in the attached pond illustration: warm peach and cream colors, soft painted craters, a faint warm halo around it. No face, no clouds in front, nothing crossing the disc. Round and centered.
+```
+
+**Ojo con la luna llena:** que no tenga nubes ni ramas delante, porque Don Zumbón la cruza volando y tiene que verse su silueta entera.
+
+### 7. Juncos y hojas en primer plano (2 imágenes de 1024×1536, verticales)
+
+- `front-left.webp`: plantas para la esquina de abajo a la izquierda.
+- `front-right.webp`: plantas para la esquina de abajo a la derecha.
+
+```
+A cluster of foreground pond plants for the bottom-left corner of the screen: three or four tall cattail reeds with brown seed heads, two long blade-shaped leaves and one big rounded leaf, all rooted at the bottom edge of the image and leaning gently toward the right. Very close to the camera, dark silhouettes with a thin rim light of warm moonlight on the edges and a few tiny dew drops glowing like fireflies. The plants touch the bottom edge of the image; the top part of the image stays empty.
+```
+
+```
+A cluster of foreground pond plants for the bottom-right corner of the screen: two tall cattail reeds, a curled fern frond and a big broad lily leaf standing up on its stem, all rooted at the bottom edge of the image and leaning gently toward the left. Very close to the camera, dark silhouettes with a thin rim light of warm moonlight on the edges. The plants touch the bottom edge of the image; the top part of the image stays empty.
+```
+
+**Para que se mezan:** que salgan de abajo y no toquen los lados ni la parte de arriba de la imagen. El juego las inclina un poco desde la base, cada una a su ritmo, y las mueve más despacio que el fondo para dar profundidad. Irían por detrás de los botones, así que no tapan los controles.
+
+### 8. Flores de loto (3 imágenes de 1024×1024, la misma flor)
+
+- `lotus-closed.webp`: capullo cerrado.
+- `lotus-half.webp`: medio abierta.
+- `lotus-open.webp`: abierta, brillando.
+
+```
+A single pink lotus flower like the ones in the attached pond illustration, floating on the water on a small round lily leaf, seen from the side and slightly from above. Stage 1 of 3: a closed bud, petals tightly wrapped, pointing up, pink with lighter tips.
+```
+
+```
+The same pink lotus flower on the same small lily leaf, same size, same camera and same position in the image. Stage 2 of 3: half open, the outer petals curving outward, a warm golden glow starting to show in the center.
+```
+
+```
+The same pink lotus flower on the same small lily leaf, same size, same camera and same position in the image. Stage 3 of 3: fully open, petals spread wide, a glowing golden-yellow center with soft light and a few floating sparkles.
+```
+
+**Las tres, iguales salvo los pétalos:** misma flor, mismo tamaño y misma posición dentro de la imagen, para poder pasar de una a otra sin que salte.
+
+## Cómo se usan en el juego## Cómo se usan en el juego
 
 - **Tiras 1 y 2:** ya no hace falta inclinar la cabeza por código. Solo se añade un pequeño giro en la estocada y en la recuperación.
 - **7 y 8, golpeadas:** cuando fallas, en cuanto las alcanza la onda (o cae el cuerno del picado) retroceden hacia fuera con esta pose; al final vuelven a la guardia con la recuperación.
 - **9 y 10, victoria:** con el estallido de Don Zumbón alzan las armas y dan un saltito; la corona vuela hacia ellas y cae entre las dos.
 - **11, Don Zumbón golpeado** (pendiente): sustituirá a su dibujo durante un instante cada vez que le devolváis la onda o frenéis el picado, con el destello de siempre.
 - **12, Don Zumbón derrotado** (pendiente): en el golpe final, desde que estalla en luz hasta que cae al agua, mientras la corona vuela hacia ellas.
+- **6, el sol y la luna** (pendiente): el sol y la luna creciente sustituirán a los discos pintados por código en la historia del Eclipse y en el amanecer; la luna llena, a la que el menú dibuja detrás del título. Don Zumbón seguirá cruzándola como silueta.
+- **7, juncos y hojas** (pendiente): en las esquinas de abajo durante las oleadas y en el menú, meciéndose con el viento; con la tormenta se agitan más.
+- **8, flores de loto** (pendiente): unas pocas alrededor del nenúfar. Se abren un poco más con cada oleada superada y se cierran con la lluvia y la tormenta del jefe; en la victoria, todas abiertas.
 - **3 y 4, la historia:**
   1. Las ranas quedan tumbadas, con la cabeza hacia fuera.
   2. Cuando salen el sol y la luna, se arrodillan de cara a su compañera.

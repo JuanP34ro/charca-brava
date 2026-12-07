@@ -1,9 +1,9 @@
-import { GOLD, playerPose, victoryPose, duelPosePoints, bladeIntersection, crossPlan, divePose, paintFrogSprite, paintDiveSprite, bladeStreak } from './duel-actors.mjs?v=duelo-8';
-import { DIVE_RIG, STORY_RIG } from './duel-rig.mjs?v=duelo-8';
+import { GOLD, playerPose, victoryPose, duelPosePoints, bladeIntersection, crossPlan, divePose, paintFrogSprite, paintDiveSprite, bladeStreak } from './duel-actors.mjs?v=duelo-9';
+import { DIVE_RIG, STORY_RIG } from './duel-rig.mjs?v=duelo-9';
 import { drawGlow as glowUnsafe, drawTinted } from './fx.mjs?v=blade-1';
-import { computeFrogPose } from './frog-animation.mjs?v=pond-1';
+import { computeFrogPose } from './frog-animation.mjs?v=vivo-1';
 import { eclipseGeometry, eclipseShot, clamp, ease, mix, quad, point } from './eclipse-shots.mjs';
-import { silhouette, starLines, COLORS } from './boss-fx.mjs?v=duelo-8';
+import { silhouette, starLines, COLORS } from './boss-fx.mjs?v=duelo-9';
 export { eclipseGeometry, eclipseShot };
 
 function drawGlow(ctx,...args){ctx.save();glowUnsafe(ctx,...args);ctx.restore();}

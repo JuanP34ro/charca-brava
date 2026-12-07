@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="64x64" href="./assets/icons/favicon-64.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./style.css?v=duelo-4">
+  <link rel="stylesheet" href="./style.css?v=duelo-5">
   <link rel="preload" as="image" href="./assets/frog-actions-v2.png">
   <link rel="preload" as="image" href="./assets/enemies-v3.png">
 </head>
@@ -133,6 +133,7 @@
     <section id="result-screen" class="screen modal-screen" aria-label="Resultado de la partida">
       <div class="modal-card result-card">
         <img id="result-art" class="modal-art result-art" src="./assets/frogs-clang.png" alt="" width="512" height="512" decoding="async">
+        <canvas id="result-hero" class="result-hero" aria-hidden="true" hidden></canvas>
         <div id="result-medal" class="result-medal" aria-hidden="true"></div>
         <p id="result-rank" class="eyebrow result-eyebrow">FIN DE LA AVENTURA</p>
         <h2 id="result-title">¡Charca a salvo!</h2>
@@ -158,6 +159,6 @@
     </section>
     <noscript>Activa JavaScript en el navegador para jugar a Charca Brava.</noscript>
   </main>
-  <script type="module" src="./game.mjs?v=duelo-8"></script>
+  <script type="module" src="./game.mjs?v=duelo-9"></script>
 </body>
 </html>
