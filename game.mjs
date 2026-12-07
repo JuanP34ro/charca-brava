@@ -1,16 +1,22 @@
-import { GameModel, DIFFICULTIES, POWER_NAMES, WAVE_NAMES, WAVE_SECONDS, ROUND_SECONDS, UPGRADES } from './core.mjs?v=adventure-6';
-import { drawFrogTeam, ATTACK_DURATION, HURT_DURATION, SUPER_DURATION, POWER_DURATION } from './frog-animation.mjs';
-import { enemyScreenPosition, drawCombatEnemy, bossScreenPosition, drawBoss, drawArenaAccents } from './combat-visuals.mjs';
+import { drawEclipse, eclipseGeometry, eclipseShot } from './eclipse-scene.mjs';
+import { GameModel, DIFFICULTIES, POWER_NAMES, WAVE_SECONDS, ROUND_SECONDS, UPGRADES } from './core.mjs?v=duelo-2';
+import { drawFrogTeam, drawWaveBladeTrail, waveSword, ATTACK_DURATION, HURT_DURATION, SUPER_DURATION, POWER_DURATION } from './frog-animation.mjs?v=pond-1';
+import { enemyScreenPosition, drawCombatEnemy, bossScreenPosition, drawBoss, drawArenaAccents } from './combat-visuals.mjs?v=duelo-2';
 import { icon, PERK_ICONS, MEDALS, readProfile, recordRun } from './profile.mjs';
-import { Effects, drawGlow } from './fx.mjs';
+import { Effects, drawGlow } from './fx.mjs?v=blade-1';
 import { Ambient } from './ambient.mjs';
-import { Music } from './music.mjs';
+import { Music } from './music.mjs?v=audio-trial-1';
+import { PhoneAudio, prefersPhoneMedia, setPlaybackSession } from './phone-audio.mjs';
+
+import { STRIKE_CONTACT, STRIKE_DURATION } from './sword-timing.mjs';
+import { makePondStage, bladeContact } from './pond-depth.mjs';
+import { drawPondActors } from './pond-painter.mjs';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game-canvas');
 const ctx = canvas.getContext('2d', { alpha: false });
 const savedDifficulty = (() => { try { return localStorage.getItem('charca:difficulty'); } catch { return null; } })();
-const game = new GameModel({ difficulty: Object.hasOwn(DIFFICULTIES, savedDifficulty || "") ? savedDifficulty : 'normal' });
+const game = new GameModel({ difficulty: Object.hasOwn(DIFFICULTIES, savedDifficulty || "") ? savedDifficulty : 'normal', timedWaves: true, finale: true, diveMoves: true, weightedDuel:true });
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 const number = new Intl.NumberFormat('es-ES');
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
@@ -19,17 +25,22 @@ const store = {
   get(key, fallback) { try { return localStorage.getItem('charca:' + key) ?? fallback; } catch { return fallback; } },
   set(key, value) { try { localStorage.setItem('charca:' + key, String(value)); } catch {} }
 };
+const previewFinale = new URLSearchParams(location.search).get('prueba') === 'final';
 let best = Math.max(0, Number(store.get('best', 0)) || 0);
 let profile = readProfile();
 best = Math.max(best, profile.best);
 let soundOn = store.get('sound', 'true') !== 'false';
 let audio = null;
+let webAudioState = 'idle', webAudioAttempt = 0, webResumePending = false;
+const usePhoneMedia = prefersPhoneMedia();
+const phoneAudio = usePhoneMedia ? new PhoneAudio(undefined, setSoundUI) : null;
 let noiseBuffer = null, thunderBuffer = null;
 let width = 1, height = 1, dpr = 1;
 let clock = 0, lastFrame = 0, previousState = '', previousLives = -1;
 let toastTime = 0, lastMissTip = -10;
 let chapterTime = 0, lastWaspTip = -10, lastPerks = '', infoOpen = null;
 const music = new Music();
+let arenaNoteUntil = 0;
 let shake = 0, shownScore = 0, shownWave = 0, introLanded = false, iris = 0, lastCombo = 0;
 const IRIS_TIME = 0.7;
 const timers = { hurt: 0, hurtLeft: 0, hurtRight: 0, super: 0, power: 0, wink: 0, left: 0, right: 0, perfect: 0, victory: 0, shield: 0, glow: 0 };
@@ -46,7 +57,8 @@ function held(side) {
   return keys.some(code => keyHolds.has(code)) || [...pointerHolds.values()].includes(side);
 }
 const sprites = {};
-const SPRITE_FILES = { guard: 'frogs-guard.png', actions: 'frog-actions-v2.png', pond: 'pond.webp', enemies: 'enemies-v3.png' };
+let currentFinaleLine='';
+const SPRITE_FILES = { guard: 'frogs-guard.png', actions: 'frog-actions-v2.png', pond: 'pond.webp', enemies: 'enemies-v3.png', royal:'royal-beetle.webp', eclipseBoss:'eclipse-beetle.webp', solar:'solar.webp', lunar:'lunar.webp', crown:'eclipse-crown.webp', divingBoss:'diving-beetle.webp', solarSet:'solar-poses.webp', lunarSet:'lunar-poses.webp' };
 const LOADING_LINES = ['Afilando espadas…', 'Llenando la charca…', 'Despertando a las ranas…', 'Molestando a Don Zumbón…'];
 let spritesDone = 0;
 function spriteSettled() {
@@ -102,7 +114,7 @@ function scene() {
   const bottom = height - (short ? 100 : 168);
   const arena = Math.max(110, bottom - top);
   const menu = game.state === 'menu';
-  return {
+  const layout = {
     width, height,
     x: width / 2,
     y: menu ? height * 0.50 : top + arena * 0.54,
@@ -110,10 +122,27 @@ function scene() {
     top, bottom, arena,
     bossTop: short ? 96 : height < 650 ? 196 : 264
   };
+  if (!menu && sprites.pond && ambient.width===width && ambient.height===height) {
+    const pad=ambient.pad();
+    if(game.eclipse)layout.eclipsePad=pad;
+    const stage=makePondStage(layout,pad);
+    if(stage){layout.frogAnchors=stage.frogAnchors;if(game.stage==='waves')layout.pondStage=stage;}
+  }
+  if (!menu && (game.stage==='waves'||game.stage==='boss'||game.eclipseShell)) {
+    const activity={powerLevel:game.powerLevel};
+    const blades={left:waveSword('left',layout,STRIKE_CONTACT,activity),right:waveSword('right',layout,STRIKE_CONTACT,activity)};
+    if(game.stage==='waves') {layout.waveBlade=blades;layout.bladeReach=game.reach;}
+    else layout.royalBlade=blades;
+  }
+  return layout;
 }
 
 function enemyPosition(enemy, layout = scene()) {
   return enemyScreenPosition(enemy, layout, clock);
+}
+
+function impactPosition(enemy,layout,p=enemyPosition(enemy,layout)) {
+  return layout.pondStage ? bladeContact(layout.waveBlade?.[enemy.side],p) : p;
 }
 
 function text(id, value) {
@@ -130,29 +159,92 @@ function bump(id, strength = 1, color) {
   node.animate([from, { transform: 'scale(1)' }], { duration: 260 + strength * 60, easing: 'cubic-bezier(.2,.9,.3,1.25)' });
 }
 
+function soundState() {
+  return !soundOn ? 'muted' : phoneAudio?.state ?? webAudioState;
+}
 function setSoundUI() {
   const button = $('sound-button');
   if (!button) return;
-  button.dataset.muted = String(!soundOn);
-  button.setAttribute('aria-pressed', String(soundOn));
-  button.setAttribute('aria-label', soundOn ? 'Silenciar sonido' : 'Activar sonido');
-  button.title = soundOn ? 'Silenciar sonido' : 'Activar sonido';
+  const state=soundState();
+  const label=state==='ready' ? 'Silenciar sonido' : state==='blocked' ? 'Reactivar sonido' : 'Activar y probar el sonido';
+  button.dataset.audio=state;
+  button.dataset.muted=String(!soundOn);
+  button.setAttribute('aria-pressed',String(soundOn));
+  button.setAttribute('aria-label',label);
+  button.title=label;
 }
 
-function ensureAudio() {
+function musicMode() {
+  if (!soundOn || document.hidden || game.state!=='playing')return null;
+  if (game.eclipse) return game.eclipse.phase==='story' ? null : 'boss';
+  return game.stage==='boss' ? (game.boss?.phase==='intro'?'intro':'boss') : 'waves';
+}
+function musicOptions() {
+  return { wave:game.wave,enraged:Boolean(game.eclipse || game.boss?.enraged) };
+}
+function setWebSound(state) {
+  if(webAudioState!==state){webAudioState=state;setSoundUI();}
+}
+
+/** Call inside the actual click/key handler, not from a timer. */
+function ensureAudio({ test = false, retry = false } = {}) {
   if (!soundOn) return;
-  try {
-    if (!audio) {
-      const Audio = window.AudioContext || window.webkitAudioContext;
-      if (!Audio) return;
-      audio = new Audio();
-      noiseBuffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * 0.14), audio.sampleRate);
-      const data = noiseBuffer.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  if (phoneAudio) {
+    if(retry) {
+      setPlaybackSession();
+      phoneAudio.activate();
+      phoneAudio.sync(musicMode(),musicOptions(),true);
     }
-    music.attach(audio, noiseBuffer);
-    if (audio.state === 'suspended') audio.resume().catch(() => {});
-  } catch { audio = null; }
+    if(test)phoneAudio.cue('ready',{test:true});
+    return;
+  }
+  setPlaybackSession();
+  try {
+    if (!audio || audio.state === 'closed') {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) {setWebSound('blocked');return;}
+      audio = new Audio();
+      noiseBuffer = audio.createBuffer(1,Math.ceil(audio.sampleRate*.14),audio.sampleRate);
+      thunderBuffer = null;
+      const data=noiseBuffer.getChannelData(0);
+      for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+      music.attach(audio,noiseBuffer);
+      const current=audio;
+      audio.addEventListener?.('statechange',()=>{
+        if(audio!==current)return;
+        setWebSound(current.state==='running'?'ready':current.state==='closed'?'blocked':'idle');
+      });
+    }
+    if(audio.state==='running') {
+      setWebSound('ready');
+      if(test)sound('ready');
+      return;
+    }
+    if(webResumePending && !retry)return;
+    const current=audio,seq=++webAudioAttempt;
+    webResumePending=true;
+    setWebSound('starting');
+    // Safari can report "interrupted" rather than "suspended".
+    const resume=current.resume();
+    const timer=setTimeout(()=>{
+      if(seq===webAudioAttempt&&webResumePending){
+        webResumePending=false;setWebSound('blocked');
+      }
+    },1600);
+    Promise.resolve(resume).then(()=>{
+      clearTimeout(timer);
+      if(seq!==webAudioAttempt||current!==audio)return;
+      webResumePending=false;
+      setWebSound(current.state==='running'?'ready':'blocked');
+      if(test&&soundOn&&current.state==='running')sound('ready');
+    },()=>{
+      clearTimeout(timer);
+      if(seq===webAudioAttempt){webResumePending=false;setWebSound('blocked');}
+    });
+  } catch {
+    webResumePending=false;
+    setWebSound('blocked');
+  }
 }
 
 function tone(frequency, endFrequency, duration, volume = 0.05, type = 'triangle', delay = 0) {
@@ -170,7 +262,25 @@ function tone(frequency, endFrequency, duration, volume = 0.05, type = 'triangle
   oscillator.start(start); oscillator.stop(start + duration + 0.02);
 }
 
+function impactAudio(kind) {
+  if(phoneAudio){if(soundOn)phoneAudio.cue(kind);return;}
+  if (!audio || !soundOn || audio.state !== 'running') return;
+  const source = audio.createBufferSource(), gain = audio.createGain(), filter = audio.createBiquadFilter();
+  const metal = kind === 'plate', start = audio.currentTime;
+  source.buffer = noiseBuffer;
+  filter.type = metal ? 'bandpass' : 'lowpass';
+  filter.frequency.value = metal ? 2040 : 760;
+  filter.Q.value = metal ? 1.55 : .8;
+  gain.gain.setValueAtTime(metal ? .115 : .16, start);
+  gain.gain.exponentialRampToValueAtTime(.0001, start + (metal ? .069 : .086));
+  source.connect(filter);filter.connect(gain);gain.connect(audio.destination);
+  source.start(start);source.stop(start+.12);
+  if (metal) { tone(980,710,.115,.045,'triangle'); tone(410,170,.10,.060,'triangle'); }
+  else tone(155,56,.076,.059,'triangle');
+}
+
 function sound(kind) {
+  if(phoneAudio){if(soundOn)phoneAudio.cue(kind);return;}
   if (!audio || !soundOn || audio.state !== 'running') return;
   if (kind === 'swing') {
     const source = audio.createBufferSource(), gain = audio.createGain(), filter = audio.createBiquadFilter();
@@ -210,10 +320,9 @@ function sound(kind) {
 }
 
 function musicTick() {
-  if (!audio) return;
-  const mode = !soundOn || game.state !== 'playing' ? null
-    : game.stage === 'boss' ? (game.boss?.phase === 'intro' ? 'intro' : 'boss') : 'waves';
-  music.tick(mode, { wave: game.wave, enraged: Boolean(game.boss?.enraged) });
+  const mode=musicMode(), opts=musicOptions();
+  if(phoneAudio){phoneAudio.sync(mode,opts);return;}
+  if(audio)music.tick(mode,opts);
 }
 
 function chapter(kicker, title, duration = 1.75) {
@@ -303,6 +412,12 @@ function closeInfo() {
  * del jefe, el aviso espera su turno (y caduca si ya no tiene sentido).
  */
 const toastQueue = [];
+function arenaNote(message = '', duration = 1.5) {
+  text('arena-note', message);
+  const el = $('arena-note');
+  if (el) el.classList.toggle('has-note', Boolean(message));
+  arenaNoteUntil = message ? clock + duration : 0;
+}
 function messageBusy() { return chapterTime > 0 || cinematic(); }
 function toast(message, duration = 2.1, { wait = 2.6 } = {}) {
   if (messageBusy()) {
@@ -328,17 +443,9 @@ function flushToasts() {
   }
 }
 function cinematic() {
-  return Boolean(game.boss && game.boss.phase === 'intro' && ['playing', 'paused'].includes(game.state));
+  return ['playing','paused'].includes(game.state) &&
+    Boolean(game.eclipse?.phase==='story' || game.boss?.phase==='intro');
 }
-
-const waveNotes = [
-  'Toca para atacar. Mantén para encadenar golpes.',
-  'Escarabajos: dos golpes. El brillo turquesa da perfectos.',
-  '¡Ojo con las avispas! Vienen con prisa.',
-  'Tantas proteínas os están sentando de lujo.',
-  '¡No regaléis la espalda!',
-  'Don Zumbón ya os está escuchando…'
-];
 
 function moving() { return !reducedMotion?.matches; }
 function kick(amount) { if (moving()) fx.kick(amount); }
@@ -347,13 +454,20 @@ function freeze(seconds) { hitStop = Math.max(hitStop, seconds); }
 function handleEvents() {
   const layout = scene();
   const floor = layout.y + layout.size * 0.26;
+  const wave = game.stage === 'waves';
   let croakSum = null;
   for (const event of game.drainEvents()) {
     switch (event.type) {
       case 'wave':
-        chapter('OLEADA ' + event.wave + ' / 6', event.name || WAVE_NAMES[event.wave - 1]);
-        toast(waveNotes[event.wave - 1], event.wave === 1 ? 3.5 : 2.4);
+        arenaNote(event.wave === 1 ? 'Toca cuando veas «A TIRO»' :
+          event.wave === 2 ? 'Caparazón · dos contactos' : event.wave === 3 ? 'Avispa · anticipa el lado' : '', event.wave === 1 ? 2.7 : 1.9);
         if (event.wave > 1) { sound('ready'); fx.ripple(layout.x, floor, { radius: layout.size * 0.9, life: 1.2, rgb: '210,255,150', width: 2.5 }); }
+        break;
+      case 'windup':
+        // Pose advances with model time, including pause and hit-stop.
+        break;
+      case 'contact':
+        sound('swing');
         break;
       case 'attack':
         triggerTimer(event.side, ATTACK_DURATION);
@@ -363,43 +477,54 @@ function handleEvents() {
       case 'kill': {
         const p = enemyPosition(event.enemy, layout);
         const sign = event.enemy.side === 'left' ? -1 : 1;
+        const vx=sign*(95+Math.random()*65), vy=-120-Math.random()*70;
+        const landingY=layout.pondStage ? p.groundY : null;
+        const life=landingY===null ? .68 : clamp((-vy+Math.sqrt(vy*vy+840*Math.max(0,landingY-p.y)))/420,.54,1.15);
         fallen.push({ enemy: { ...event.enemy, hitFlash: 0.15 }, x: p.x, y: p.y, dx: 0, dy: 0,
-          vx: sign * (95 + Math.random() * 65), vy: -120 - Math.random() * 70,
-          rotation: 0, spin: (Math.random() - .5) * 9, life: .68, total: .68 });
+          vx,vy,landingY,rotation:0,spin:(Math.random()-.5)*9,life,total:life });
         if (fallen.length > 18) fallen.shift();
         if (event.superAttack) {
           croakSum = (croakSum || 0) + event.points;
           fx.impact(p.x, p.y, { rgb: '150,255,240', size: 34 });
           fx.glows(p.x, p.y, { count: 6, rgb: '135,245,237' });
         } else {
-          fx.impact(p.x, p.y, { rgb: event.enemy.type === 'wasp' ? '255,225,140' : '245,255,200', size: 40 + game.powerLevel * 6 });
-          fx.sparks(p.x, p.y, { count: event.enemy.type === 'beetle' ? 14 : 10, dir: sign > 0 ? 0 : Math.PI, spread: 2.2,
-            rgb: game.powerLevel === 3 ? '255,230,140' : '225,255,140' });
-          fx.glows(p.x, p.y, { count: 5, rgb: '215,255,130' });
-          fx.popup('+' + event.points, p.x, p.y - 24, { color: '#e8ffa6', size: 19 });
-          sound('hit');
+          const contact=impactPosition(event.enemy,layout,p);
+          fx.impact(contact.x, contact.y, { rgb: '244,249,230', size: wave ? 21 : 40 + game.powerLevel * 6, life: wave ? .15 : .24 });
+          fx.sparks(contact.x, contact.y, { count: wave ? 5 : 10, dir: sign > 0 ? 0 : Math.PI, spread: 1.15,
+            rgb: game.powerLevel === 3 ? '255,230,140' : '236,250,222' });
+          if (wave) {
+            impactAudio('cut');
+          } else {
+            fx.glows(p.x,p.y,{count:5,rgb:'215,255,130'});
+            fx.popup('+' + event.points,p.x,p.y-24,{color:'#e8ffa6',size:19});
+            sound('hit');
+          }
         }
         if (event.combo > 0 && event.combo % 5 === 0 && event.combo <= 15) {
           const multiplier = 1 + event.combo / 5;
-          fx.popup('×' + multiplier + '!', layout.x, layout.y - layout.size * 0.52, { color: '#ffd86b', size: 30 + multiplier * 3, life: 1.1 });
-          fx.glows(layout.x, layout.y - layout.size * 0.5, { count: 12, rgb: '255,214,107' });
-          kick(0.35); bump('multiplier-value', 1.5);
+          if (!wave) {
+            fx.popup('×' + multiplier + '!', layout.x, layout.y - layout.size * 0.52, { color: '#ffd86b', size: 30 + multiplier * 3, life: 1.1 });
+            fx.glows(layout.x, layout.y - layout.size * 0.5, { count: 12, rgb: '255,214,107' });
+            kick(0.35);
+          }
+          bump('multiplier-value', 1.5);
         }
         if (event.combo > 0 && event.combo % 10 === 0) {
           timers.wink = 0.65;
-          toast('RACHA ' + event.combo + ' · ¡Menudos bíceps!', 1.6);
+          if (!wave) toast('RACHA ' + event.combo + ' · ¡Menudos bíceps!', 1.6);
         }
         break;
       }
       case 'armoredHit': {
-        const p = enemyPosition(event.enemy, layout);
+        const p = impactPosition(event.enemy, layout);
         fx.impact(p.x, p.y, { rgb: '255,210,150', size: 30 });
         fx.sparks(p.x, p.y, { count: 9, rgb: '255,220,160', speed: [160, 320], width: 1.6 });
-        fx.popup('¡CLONC!', p.x, p.y - 22, { color: '#ffdc9b', size: 17 });
-        sound('armor');
+        if (wave) { impactAudio('plate'); freeze(.035); }
+        else { fx.popup('¡CLONC!', p.x, p.y - 22, { color: '#ffdc9b', size: 17 }); sound('armor'); }
         break;
       }
       case 'miss': {
+        if (wave) break;
         const x = layout.x + (event.side === 'left' ? -1 : 1) * layout.size * 0.42;
         fx.glows(x, layout.y, { count: 4, rgb: '170,200,190', speed: [20, 70], size: [2, 3], life: [0.25, 0.45] });
         if (event.lostCombo >= 10) fx.popup('RACHA ROTA', layout.x, layout.y + layout.size * 0.36, { color: '#ff9c8f', size: 17 });
@@ -410,7 +535,7 @@ function handleEvents() {
         break;
       }
       case 'damage': {
-        if (game.combo === 0 && lastCombo >= 10) fx.popup('RACHA ROTA', layout.x, layout.y + layout.size * 0.36, { color: '#ff9c8f', size: 17 });
+        if (!wave && game.combo === 0 && lastCombo >= 10) fx.popup('RACHA ROTA', layout.x, layout.y + layout.size * 0.36, { color: '#ff9c8f', size: 17 });
         if (event.source === 'boss' && game.boss) {
           const b = bossScreenPosition(game.boss, layout, clock);
           fx.impact(b.x * 0.4 + layout.x * 0.6, layout.y, { rgb: '220,150,255', size: 90, life: 0.3 });
@@ -419,11 +544,11 @@ function handleEvents() {
         }
         triggerTimer('hurt', HURT_DURATION);
         triggerTimer(event.side === 'left' ? 'hurtLeft' : 'hurtRight', HURT_DURATION);
-        shake = 8; sound('damage');
-        fx.screenFlash('255,60,50', 0.22);
+        shake = wave ? 2.8 : 8; sound('damage');
+        if (!wave) fx.screenFlash('255,60,50', 0.22);
         const x = layout.x + (event.side === 'left' ? -1 : 1) * layout.size * 0.2;
         fx.sparks(x, layout.y, { count: 10, rgb: '255,140,120', speed: [90, 240] });
-        fx.popup('¡AY, MI CHARCA!', layout.x, layout.y - layout.size * 0.42, { color: '#ffb1a6', size: 19 });
+        if (!wave) fx.popup('¡AY, MI CHARCA!', layout.x, layout.y - layout.size * 0.42, { color: '#ffb1a6', size: 19 });
         break;
       }
       case 'power':
@@ -431,10 +556,12 @@ function handleEvents() {
         fx.shock(layout.x, layout.y + 25, { radius: layout.size * 1.5, rgb: '217,255,110', life: 0.85, width: 16 });
         fx.glows(layout.x, layout.y, { count: 26, rgb: '217,255,110', speed: [60, 220] });
         fx.screenFlash('220,255,150', 0.2); kick(0.5);
-        toast('¡EVOLUCIÓN! · ' + event.name, 2.4); sound('power');
+        if (wave) arenaNote(event.name); else toast('¡EVOLUCIÓN! · ' + event.name, 2.4);
+        sound('power');
         break;
       case 'charged':
-        toast('SUPERCROAC LISTO · ¡Que tiemble la charca!', 2.0); sound('ready');
+        if (!wave) toast('SUPERCROAC LISTO · ¡Que tiemble la charca!', 2.0);
+        sound('ready');
         fx.glows(layout.x, layout.y + layout.size * 0.1, { count: 16, rgb: '220,255,120', gravity: -40 });
         break;
       case 'croak': {
@@ -445,10 +572,18 @@ function handleEvents() {
         for (let i = 0; i < 3; i++) fx.ripple(layout.x, floor, { radius: layout.size * (0.9 + i * 0.45), life: 1 + i * 0.25, width: 3, alpha: 0.6 });
         fx.screenFlash('200,255,245', 0.45); kick(1);
         fx.glows(layout.x, layout.y, { count: 30, rgb: '150,255,225', speed: [80, 300] });
-        fx.popup('¡CROOOAC!', layout.x, layout.y - layout.size * 0.36, { color: '#c7ffb0', size: 34, life: 1.2, stack: false });
+        if (!wave) fx.popup('¡CROOOAC!', layout.x, layout.y - layout.size * 0.36, { color: '#c7ffb0', size: 34, life: 1.2, stack: false });
         break;
       }
       case 'perfect': {
+        if (wave) {
+          const p = impactPosition(event.enemy,layout);
+          fx.sparks(p.x,p.y,{count:7,rgb:'132,247,233',speed:[130,275]});
+          fx.impact(p.x,p.y,{rgb:'167,253,237',size:25,life:.17});
+          freeze(.041); bump('multiplier-value',1);
+          if(phoneAudio)sound('perfect');else tone(650,1050,.083,.05,'sine');
+          break;
+        }
         const x = layout.x + (event.side === 'left' ? -1 : 1) * layout.size * .26;
         triggerTimer('perfect', .25); shake = Math.max(shake, 2.5);
         const last = fx.slashes[fx.slashes.length - 1];
@@ -460,22 +595,24 @@ function handleEvents() {
         break;
       }
       case 'waspWarning':
-        if (game.elapsed - lastWaspTip > 9) { toast('Avispa a ' + (event.side==='left'?'la izquierda':'la derecha') + '. ¡Sin modales!', 1.25); lastWaspTip = game.elapsed; }
+        if (!wave && game.elapsed - lastWaspTip > 9) { toast('Avispa a ' + (event.side==='left'?'la izquierda':'la derecha') + '. ¡Sin modales!', 1.25); lastWaspTip = game.elapsed; }
         break;
       case 'upgrade':
         clearHolds(); renderUpgrades(event.options);
         $('toast').classList.remove('show'); $('chapter-banner').classList.remove('show');
+        arenaNote();
         toastTime = chapterTime = 0; toastQueue.length = 0; sound('power');
         break;
       case 'upgradeChosen':
         renderPerks(); triggerTimer('power', POWER_DURATION); triggerTimer('glow', 0.6);
         fx.glows(layout.x, layout.y, { count: 28, rgb: '215,255,112', speed: [60, 240] });
         fx.shock(layout.x, layout.y + 20, { radius: layout.size * 1.2, rgb: '215,255,112', life: 0.7, width: 12 });
-        toast('¡' + event.upgrade.name + '!', 1.7); sound('power');
+        if (wave) arenaNote(event.upgrade.name); else toast('¡' + event.upgrade.name + '!', 1.7);
+        sound('power');
         break;
       case 'shield':
         triggerTimer('shield', .55); sound('shield');
-        fx.popup('¡ESCUDO!', layout.x, layout.y - layout.size * .34, { color: '#9ff8ed', size: 22 });
+        if (!wave) fx.popup('¡ESCUDO!', layout.x, layout.y - layout.size * .34, { color: '#9ff8ed', size: 22 });
         fx.shock(layout.x, layout.y, { radius: layout.size * 0.9, rgb: '129,255,236', life: 0.6, width: 10, aspect: 0.8 });
         fx.sparks(layout.x, layout.y, { count: 12, rgb: '160,255,240' });
         break;
@@ -497,23 +634,27 @@ function handleEvents() {
         }
         if (event.phase === 'vulnerable') {
           sound('ready');
-          const p = bossScreenPosition(game.boss, layout, clock);
+          const p = bossScreenPosition(event.boss || game.boss, layout, clock);
           fx.ripple(p.x, p.lowY + p.drawSize * 0.42, { radius: p.drawSize * 0.8, rgb: '255,220,130', life: 0.7, width: 2.5 });
         }
         break;
       case 'bossHit': {
-        const p = bossScreenPosition(game.boss, layout, clock);
-        fx.impact(p.x, p.y, { rgb: event.superAttack ? '150,255,240' : '255,225,140', size: 72, life: 0.24 });
-        fx.sparks(p.x, p.y, { count: 16, rgb: '255,215,140', speed: [180, 420], dir: p.side < 0 ? Math.PI : 0, spread: 2.6 });
-        fx.popup('−' + event.damage, p.x, p.y - p.drawSize * 0.45, { color: '#fff3bb', size: 28 });
-        shake = Math.max(shake, event.superAttack ? 6 : 3); freeze(0.06); kick(0.55); sound('armor');
+        const snapshot=event.boss||game.boss||game.eclipseShell;
+        if(!snapshot)break;
+        const p=bossScreenPosition(snapshot,layout,clock);
+        const meet=!event.superAttack&&p.phase==='vulnerable'&&p.contact ? p.contact : {x:p.x,y:p.y+p.drawSize*.12};
+        fx.impact(meet.x,meet.y,{rgb:event.superAttack?'150,255,240':'255,225,140',size:event.superAttack?49:29,life:.21});
+        fx.sparks(meet.x,meet.y,{count:9,rgb:'255,215,140',speed:[135,320],dir:p.side<0?Math.PI:0,spread:1.55});
+        if(event.hp>0)fx.popup('−'+event.damage,meet.x,meet.y-20,{color:'#fff3bb',size:19});
+        if(moving()){shake=Math.max(shake,event.superAttack?3:2);freeze(.052);}
+        impactAudio(event.superAttack?'cut':'plate');
         break;
       }
       case 'bossRage': {
         chapter('¡FASE 2!', 'DON ZUMBÓN SE ENFADA', 1.6);
         toast('Ahora ataca más rápido. ¡Atentas al destello!', 2.2);
         sound('boss'); sound('thunder'); shake = Math.max(shake, 7);
-        const p = bossScreenPosition(game.boss, layout, clock);
+        const p = bossScreenPosition(event.boss || game.boss, layout, clock);
         fx.shock(p.x, p.y, { radius: Math.max(width, height) * 0.8, rgb: '255,110,80', life: 0.9, width: 24 });
         fx.screenFlash('255,70,50', 0.35); ambient.strike(); kick(0.8);
         break;
@@ -524,20 +665,64 @@ function handleEvents() {
         fx.shock(layout.x, layout.y, { radius: layout.size * 0.7, rgb: '150,255,223', life: 0.45, width: 8, aspect: 0.8 });
         sound('shield');
         break;
+      case 'eclipseStory': {
+        const g=eclipseGeometry(layout);
+        if (event.cue==='fall') {
+          clearHolds();fallen.length=0;
+          if(!game.eclipseShell){fx.clear();hitStop=0;}
+          else fx.popups.length=0;
+          for(const key of Object.keys(timers))if(key!='super')timers[key]=0;
+          chapterTime=toastTime=0;toastQueue.length=0;arenaNote();
+          $('chapter-banner').classList.remove('show');$('toast').classList.remove('show');
+          currentFinaleLine='';
+          if(!game.eclipseShell)fx.ripple(layout.x,g.y,{radius:layout.size*.58,width:2,life:.7});
+        } else if(event.cue==='crown') sound('shield');
+        else if(event.cue==='reveal') { sound('boss'); if(moving())shake=4; }
+        else if(event.cue==='wave') {
+          sound('thunder');triggerTimer('hurtLeft',HURT_DURATION);triggerTimer('hurtRight',HURT_DURATION);
+          if(moving()){ shake=7; fx.screenFlash('174,111,254',.27); }
+        } else if(event.cue==='stars') sound('ready');
+        else if(event.cue==='rebirth') {
+          sound('power');if(moving())fx.glows(g.x,g.y,{count:12,rgb:'228,226,255',speed:[30,140]});
+        }
+        break;
+      }
+      case 'eclipseReady':
+        clearHolds();currentFinaleLine='';
+        sound('ready');break;
+      case 'eclipseWindow':
+        sound('ready');break;
+      case 'eclipseBlade':
+        triggerTimer(event.side,.17);sound('swing');break;
+      case 'eclipseCross': sound('shield');break;
+      case 'eclipseCounter': {
+        if(event.move==='dive')impactAudio('plate');
+        else sound('perfect');
+        break;
+      }
+      case 'eclipseMiss': {
+        const g=eclipseGeometry(layout);
+        sound(event.shielded?'shield':'damage');
+        fx.ripple(g.x,g.y,{radius:g.size*.54,rgb:'247,128,203',width:3,life:.58});
+        if(moving())shake=3;
+        break;
+      }
       case 'bossDefeated': {
         triggerTimer('victory', 2.5); triggerTimer('super', SUPER_DURATION);
-        const p = game.boss ? bossScreenPosition({ ...game.boss, phase: 'vulnerable' }, layout, clock) : layout;
+        const p = event.eclipse ? {x:layout.x,y:eclipseGeometry(layout).bossFloor-layout.size*.22}
+          : game.boss ? bossScreenPosition({ ...game.boss, phase: 'vulnerable' }, layout, clock) : layout;
         fx.impact(p.x, p.y, { rgb: '255,240,190', size: 170, life: 0.5 });
         fx.sparks(p.x, p.y, { count: 40, rgb: '255,220,150', speed: [200, 620], life: [0.4, 0.8], width: 3 });
         fx.glows(p.x, p.y, { count: 30, rgb: '190,130,255', speed: [60, 280] });
         fx.confetti(layout.x, layout.y - 20, 120, 1.1);
         fx.shock(layout.x, layout.y, { radius: Math.max(width, height), rgb: '255,230,160', life: 1.2, width: 30 });
         fx.screenFlash('255,245,215', 0.7); freeze(0.22); kick(1); shake = 8;
-        fx.popup('¡LA CHARCA SE RESPETA!', layout.x, layout.y - layout.size * .5, { color: '#fff2a1', size: Math.min(28, width * .061), life: 2, stack: false });
+        if(!event.eclipse)fx.popup('¡LA CHARCA SE RESPETA!', layout.x, layout.y - layout.size * .5, { color: '#fff2a1', size: Math.min(28, width * .061), life: 2, stack: false });
         break;
       }
       case 'finish':
         clearHolds(); $('toast').classList.remove('show'); $('chapter-banner').classList.remove('show');
+        arenaNote();
         toastTime = chapterTime = 0; toastQueue.length = 0;
         finishUI(event);
         sound(event.outcome === 'won' ? 'win' : 'damage');
@@ -546,7 +731,7 @@ function handleEvents() {
   }
   lastCombo = game.combo;
   // Un único total para el supercroac en lugar de una lluvia de números.
-  if (croakSum) fx.popup('+' + number.format(croakSum), layout.x, layout.y + layout.size * 0.34, { color: '#b8fff0', size: 26, life: 1.3, stack: false });
+  if (!wave && croakSum) fx.popup('+' + number.format(croakSum), layout.x, layout.y + layout.size * 0.34, { color: '#b8fff0', size: 26, life: 1.3, stack: false });
 }
 
 function countUp(node, target, delay = 0) {
@@ -569,15 +754,21 @@ countUp.run = 0;
 
 function finishUI(event) {
   const oldBest = best;
-  best = Math.max(best, event.score);
-  store.set('best', best);
-  const recorded = recordRun(event); profile = recorded.profile; updateProfileUI();
+  const retry=event.outcome==='lost' && event.reason==='eclipse';
+  const saves=!event.practice&&!retry;
+  let recorded={fresh:[]};
+  if(saves){
+    best=Math.max(best,event.score);store.set('best',best);
+    recorded=recordRun(event);profile=recorded.profile;updateProfileUI();
+  }
   const victory = event.outcome === 'won';
   const art = $('result-art');
   if (art) art.src = new URL('./assets/' + (victory ? 'frogs-clang.png' : 'frogs-surprise.png'), import.meta.url).href;
   text('result-title', victory ? '¡La charca es vuestra!' : event.reason==='timeout' ? 'Se acabó el tiempo.' : 'Hoy mandan los bichos.');
-  text('result-copy', victory
-    ? 'Don Zumbón se retira. Las ranas exigen una estatua.'
+  text('restart-button',retry?'REINTENTAR BATALLA FINAL':event.practice?'REPETIR PRUEBA':'OTRA RONDA');
+  text('result-copy',event.practice ? 'Prueba sin puntos guardados ni medallas.':
+    retry ? 'Solar y Lunar siguen en pie. Retoma la batalla, sin repetir la escena.' : victory
+    ? 'Solar y Lunar salvaron la charca. Esta vez, de verdad.'
     : event.reason==='timeout' ? 'El rey de los bichos resiste. Prueba otra combinación de mejoras.' : 'Una picadura al orgullo. La revancha está a un toque.');
   text('result-rank', 'RANGO ' + event.rank + ' · ' + event.medal + ' · ' + DIFFICULTIES[event.difficulty].name);
   const stars = event.rank==='S'?3:event.rank==='A'?2:event.rank==='B'?1:0;
@@ -588,7 +779,7 @@ function finishUI(event) {
   text('result-perfects', event.perfects);
   text('result-combo', event.combo);
   text('result-accuracy', Math.round(event.accuracy * 100) + '%');
-  $('result-new-record').hidden = event.score <= oldBest;
+  $('result-new-record').hidden = !saves || event.score <= oldBest;
   $('result-awards').replaceChildren();
   for (const medal of recorded.fresh) {
     const award = document.createElement('div'); award.className = 'award-unlocked'; award.innerHTML = icon(medal.icon);
@@ -620,15 +811,17 @@ function syncUI() {
   text('score-value', number.format(game.score));
   text('best-value', number.format(best));
   const seconds = Math.ceil(game.time);
-  text('time-value', Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'));
-  text('time-label', game.stage === 'boss' ? 'DUELO' : 'AL JEFE');
+  const e=game.eclipse;
+  if(!e)text('time-value', Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'));
+  text('time-label', e?'BLOQUEOS':game.stage==='boss'?'DUELO':'AL JEFE');
+  if(e)text('time-value',(e.maxHp-e.hp)+' / '+e.maxHp);
   if (game.wave !== shownWave) { if (shownWave && game.state === 'playing') bump('wave-value', 1.6, '#ffffff'); shownWave = game.wave; }
-  text('wave-value', game.stage === 'boss' ? 'FINAL' : game.wave + ' / 6');
-  text('wave-label', game.stage === 'boss' ? 'DUELO' : 'OLEADA');
+  text('wave-value', e?'ECLIPSE':game.stage === 'boss' ? 'FINAL' : game.wave + ' / 6');
+  text('wave-label', e?'FASE':game.stage === 'boss' ? 'DUELO' : 'OLEADA');
   text('combo-value', game.combo);
   text('multiplier-value', '×' + game.multiplier);
   $('combo-value').parentElement.dataset.hot = String(game.combo >= 15);
-  text('power-value', POWER_NAMES[game.powerLevel - 1]);
+  text('power-value',e?.phase==='story'?'':e?'Solar y Lunar':POWER_NAMES[game.powerLevel - 1]);
   text('energy-value', Math.round(game.energy) + '%');
   text('shield-value', game.shield);
   $('shield-badge').hidden = game.shield <= 0;
@@ -648,8 +841,8 @@ function syncUI() {
     $('croak-button').setAttribute('aria-label', game.energy >= 100 ? 'Lanzar supercroac' : 'Supercroac cargando: ' + Math.round(game.energy) + ' por ciento');
   }
   // Primera partida: una mano señala el botón correcto hasta acertar tres golpes.
-  const learning = profile.runs === 0 && game.state === 'playing' && game.wave === 1 && game.successfulAttacks < 3;
-  const croakHint = profile.runs < 2 && game.state === 'playing' && game.energy >= 100 && game.superUses === 0;
+  const learning = game.stage !== 'waves' && profile.runs === 0 && game.state === 'playing' && game.wave === 1 && game.successfulAttacks < 3;
+  const croakHint = game.stage !== 'waves' && profile.runs < 2 && game.state === 'playing' && game.energy >= 100 && game.superUses === 0;
   $('controls').dataset.hintCroak = String(croakHint);
   // La mano ya dice «toca aquí»: la frase de ayuda se aparta para no quedar tapada.
   document.body.dataset.hintCroak = String(croakHint);
@@ -659,7 +852,9 @@ function syncUI() {
       button.dataset.hint = String(learning && game.readyOn(side));
       button.dataset.ready = String(game.readyOn(side));
       button.dataset.perfect = String(game.enemies.some(e=>e.side===side && e.progress>=.82 && e.progress<=.96));
-      button.classList.toggle('is-pressed', timers[side] > 0.10);
+      const activeStroke = game.strikeElapsed(side);
+      button.classList.toggle('is-pressed', activeStroke !== null && activeStroke < .18 || timers[side] > 0.10);
+      text('edge-' + side, game.stage === 'waves' && game.readyOn(side) ? 'A TIRO' : side === 'left' ? 'IZQUIERDA' : 'DERECHA');
     }
   }
   if (game.lives !== previousLives && $('hearts')) {
@@ -694,28 +889,66 @@ function syncUI() {
       : boss.phase === 'recover' ? 'Está recuperando el aliento…'
       : side + ' · Espera al destello dorado.');
   }
-  text('control-hint', game.energy>=100 ? '¡Supercroac listo! Toca el botón central.' : 'Brillo turquesa = perfecto · Mantén para encadenar');
+  updateEclipseUI(e);
+  if(e&&e.phase==='story')text('control-hint','');
+  if(!e)text('control-hint', game.energy>=100 ? '¡Supercroac listo! Toca el botón central.' : 'Brillo turquesa = perfecto · Mantén para encadenar');
 }
 
-function start() {
+function updateEclipseUI(e){
+  const story=e?.phase==='story';
+  const playing=game.state==='playing';
+  const active=Boolean(e && !story && (playing||game.state==='paused'));
+  document.body.dataset.eclipsePhase=e?.phase??'';
+  document.body.dataset.eclipseCue=story?e.shown:'';
+  const skip=$('skip-eclipse');
+  skip.hidden=!(story&&playing);$('eclipse-pause').hidden=skip.hidden;
+  $('eclipse-hud').hidden=!active;
+  $('croak-button').hidden=Boolean(e);
+  $('practice-eclipse').hidden=!previewFinale;
+  if(e&&active){
+    const dive=e.move==='dive';
+    const labels=dive
+      ? {charge:'Picado del cuerno · prepara a Solar',window:'¡Solar, bloquea el picado!',counter:e.armedHit?'':'¡Cuerno frenado!',miss:'Solar bloquea al destello dorado.'}
+      : {charge:'Onda del eclipse · prepara las dos',window:e.first?'¡Ahora la otra espada!':'¡Toca las dos espadas, una tras otra!',counter:e.armedHit?(e.crossSent?'¡Espadas cruzadas!':''):'¡Onda devuelta!',miss:'La próxima onda: espera al dorado.'};
+    const line=labels[e.phase]||'';
+    if(line!==currentFinaleLine){text('eclipse-line',line);currentFinaleLine=line;}
+    $('eclipse-life').style.width=e.hp/e.maxHp*100+'%';
+    $('eclipse-window').style.width=(e.phase==='window'?Math.max(0,1-e.t/e.duration)*100:0)+'%';
+    text('control-hint',e.phase==='window'?'':e.cycle===1&&e.phase==='charge'?'Al destello, toca Solar.':'');
+  }
+  for(const [side,label] of [['left','SOLAR'],['right','LUNAR']]){
+    const b=$('attack-'+side);
+    if(e)text('edge-'+side,label);
+    const aria=e ? label+': bloquear con espada' : 'Atacar por la '+(side==='left'?'izquierda':'derecha');
+    if(b.getAttribute('aria-label')!==aria)b.setAttribute('aria-label',aria);
+    b.dataset.primed=String(e?.first===side);
+  }
+}
+
+function start({practice=false,retry=false}={}) {
   closeInfo(); clearHolds();
-  ensureAudio();
+  phoneAudio?.stop(true);
   fx.clear(); fallen.length = 0; hitStop = 0;
   for (const key of Object.keys(timers)) timers[key] = 0;
   freshTimers.clear();
   shake = 0; lastMissTip = lastWaspTip = -10; music.reset();
   lastPerks = '\u0000';
   iris = moving() ? IRIS_TIME : 0;
-  game.start(); sound('ready'); handleEvents(); syncUI();
+  if(retry && game.retryEclipse()) {}
+  else if(practice)game.playEclipsePreview();
+  else game.start();
+  ensureAudio({test:!(practice||retry),retry:true});
+  if(practice&&!retry&&soundOn&&game.eclipse?.phase==='story')phoneAudio?.primeMusic();
+  handleEvents(); syncUI();
 }
 
-function swing(side) {
+function swing(side, buffer = true) {
   if (game.state !== 'playing') return;
-  ensureAudio(); game.attack(side); handleEvents(); syncUI();
+  ensureAudio(); game.attack(side, { buffer }); handleEvents(); syncUI();
 }
 
 function superCroak() {
-  if (game.state !== 'playing') return;
+  if (game.state !== 'playing' || game.eclipse) return;
   ensureAudio();
   if (!game.croak() && !cinematic()) toast('Carga el supercroac acertando espadazos.', 1.4);
   handleEvents(); syncUI();
@@ -724,12 +957,12 @@ function superCroak() {
 function pause() {
   clearHolds();
   if (game.state === 'playing') game.pause();
-  else if (game.state === 'paused') { ensureAudio(); game.resume(); }
-  syncUI();
+  else if (game.state === 'paused') { game.resume(); ensureAudio({retry:true}); }
+  musicTick(); syncUI();
 }
 
 function goMenu() {
-  closeInfo(); clearHolds(); game.menu();
+  closeInfo(); clearHolds(); arenaNote(); game.menu();
   fx.clear(); fallen.length = 0; hitStop = 0;
   for (const key of Object.keys(timers)) timers[key] = 0;
   freshTimers.clear(); shake = 0; toastTime = chapterTime = 0; toastQueue.length = 0;
@@ -738,8 +971,11 @@ function goMenu() {
 
 function click(id, fn) { $(id)?.addEventListener('click', fn); }
 click('start-button', start);
-click('restart-button', start);
-click('resume-button', () => { clearHolds(); ensureAudio(); game.resume(); syncUI(); });
+click('restart-button', () => start({retry:game.state==='lost'&&Boolean(game.eclipse),practice:game.practice}));
+click('practice-eclipse', () => start({practice:true}));
+click('skip-eclipse', () => {if(game.skipEclipseStory()){ensureAudio({retry:true});handleEvents();syncUI();}});
+click('eclipse-pause',pause);
+click('resume-button', () => { clearHolds(); game.resume(); ensureAudio({retry:true}); musicTick(); syncUI(); });
 click('menu-button', goMenu);
 click('pause-menu-button', goMenu);
 click('help-button', () => showInfo('help-screen'));
@@ -755,7 +991,15 @@ $('menu-screen').querySelector('.difficulty-picker')?.addEventListener('keydown'
 });
 document.querySelectorAll('[data-close-info]').forEach(button=>button.addEventListener('click',closeInfo));
 click('pause-button', pause);
-click('sound-button', () => { soundOn = !soundOn; store.set('sound', soundOn); setSoundUI(); if (soundOn) { ensureAudio(); sound('ready'); } });
+click('sound-button', () => {
+  // When loaded but not audible, the first tap activates instead of muting.
+  if(soundOn&&soundState()==='ready'){
+    soundOn=false;store.set('sound',false);++webAudioAttempt;webResumePending=false;
+    phoneAudio?.stop(true);musicTick();setSoundUI();return;
+  }
+  soundOn=true;store.set('sound',true);setSoundUI();
+  ensureAudio({test:true,retry:true});
+});
 for (const side of ['left', 'right']) {
   const button = $('attack-' + side);
   button.addEventListener('pointerdown', event => {
@@ -780,11 +1024,11 @@ document.addEventListener('pointerup',event=>pointerHolds.delete(event.pointerId
 document.addEventListener('pointercancel',event=>pointerHolds.delete(event.pointerId));
 canvas.addEventListener('contextmenu',event=>event.preventDefault());
 function runHeldAttacks(dt) {
-  if (game.state !== 'playing') return;
+  if (game.state !== 'playing' || game.eclipse) return;
   for (const side of ['left','right']) {
     repeatTimers[side] -= dt;
     if (held(side) && repeatTimers[side] <= 0 && game.readyOn(side)) {
-      repeatTimers[side] = .28; swing(side);
+      repeatTimers[side] = .28; swing(side, false);
     }
   }
 }
@@ -800,8 +1044,7 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (['ArrowLeft', 'KeyA', 'ArrowRight', 'KeyD', 'Space', 'KeyC', 'Escape', 'KeyP'].includes(code)) {
-    if (event.target instanceof HTMLButtonElement &&
-        (game.state === 'menu' || (code === 'Space' && game.state !== 'playing'))) return;
+    if (event.target instanceof HTMLButtonElement && (game.state === 'menu' || code === 'Space')) return;
     event.preventDefault();
     if (code === 'Escape' || code === 'KeyP') { if (!event.repeat) pause(); }
     else if (code === 'Space' || code === 'KeyC') { if (!event.repeat) superCroak(); }
@@ -820,24 +1063,21 @@ document.addEventListener('keyup',event=>{
 window.addEventListener('blur',()=>{clearHolds();if(game.state==='playing'){game.pause();syncUI();}});
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { clearHolds();if(game.state === 'playing') { game.pause(); syncUI(); } }
+  if (document.hidden) { phoneAudio?.stop(true); musicTick(); }
   lastFrame = 0;
 });
 
 function drawBackground() {
-  ambient.prepare(width, height, dpr, sprites.pond);
   ambient.drawBase(ctx, { clock, phase: game.state === 'menu' ? 'menu' : game.stage });
   ambient.drawFireflies(ctx, clock, Boolean(game.boss?.enraged && game.boss.hp > 0));
 }
 
 function drawEnemy(enemy, layout, reflect = true) {
-  drawCombatEnemy(ctx, enemy, layout, { clock, reach: game.reach, atlas: sprites.enemies, reflect });
+  drawCombatEnemy(ctx, enemy, layout, { clock, reach: game.reach, atlas: sprites.enemies, reflect, floor: !layout.pondStage });
 }
 
-function drawFrogs(layout) {
-  const menu = game.state === 'menu';
-  ctx.save();
-  ctx.globalAlpha = game.invulnerability > 0 && Math.sin(game.elapsed * 36) > 0 ? 0.62 : 1;
-  if (timers.power > 0 || game.powerLevel > 1 && !menu) {
+function paintFrogAura(layout) {
+  if (timers.power > 0 || game.powerLevel > 1 && game.state !== 'menu') {
     // Aura bajo las ranas: más intensa en cada evolución.
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const rgb = game.powerLevel === 3 ? '255,215,110' : '213,255,95';
@@ -845,13 +1085,29 @@ function drawFrogs(layout) {
       (game.powerLevel === 3 ? 0.2 : 0.13) + (timers.power > 0 ? 0.2 : 0) + Math.sin(clock * 2.4) * 0.03, 0.02);
     ctx.restore();
   }
-  drawFrogTeam(ctx, layout, {
-    clock, state: game.state, powerLevel: game.powerLevel,
-    attackLeft: timers.left, attackRight: timers.right,
-    hurtLeft: timers.hurtLeft, hurtRight: timers.hurtRight,
-    super: timers.super, power: timers.power, wink: timers.wink, flash: timers.glow * 1.6,
-    alarm: cinematic() && game.boss.phaseTime / game.boss.phaseDuration > 0.2 ? 1 : 0
-  }, sprites.actions, sprites.guard);
+}
+
+function frogActivity() {
+  return { clock,state:game.state,powerLevel:game.powerLevel,
+    waveStrikeLeft:game.strikeElapsed('left'),waveStrikeRight:game.strikeElapsed('right'),
+    attackLeft:timers.left,attackRight:timers.right,hurtLeft:timers.hurtLeft,hurtRight:timers.hurtRight,
+    super:timers.super,power:timers.power,wink:timers.wink,flash:timers.glow*1.6,
+    alarm:game.boss?.phase==='intro'&&game.boss.phaseTime/game.boss.phaseDuration>.2?1:0 };
+}
+
+function frogOpacity() {
+  return game.invulnerability > 0 && Math.sin(game.elapsed*36)>0 ? .62 : 1;
+}
+
+function drawFrogs(layout) {
+  ctx.save(); ctx.globalAlpha=frogOpacity();
+  paintFrogAura(layout);
+  const activity=frogActivity();
+  drawFrogTeam(ctx,layout,activity,sprites.actions,sprites.guard);
+  if(sprites.actions) {
+    drawWaveBladeTrail(ctx,'left',layout,activity.waveStrikeLeft,activity,!moving()||timers.hurtLeft>0||timers.super>0);
+    drawWaveBladeTrail(ctx,'right',layout,activity.waveStrikeRight,activity,!moving()||timers.hurtRight>0||timers.super>0);
+  }
   ctx.restore();
 }
 
@@ -963,7 +1219,7 @@ function emitAmbient(dt, layout) {
 }
 
 function landFallen(f) {
-  const x = f.x + f.dx, y = f.y + f.dy;
+  const x = f.x + f.dx, y = f.landingY ?? (f.y + f.dy);
   if (ambient.onPad(x, y)) {
     fx.glows(x, y, { count: 6, rgb: '210,255,190', speed: [15, 60], size: [2, 4], gravity: -20 });
   } else {
@@ -990,6 +1246,7 @@ function ageEffects(dt, frozen) {
   if (toastTime > 0) { toastTime -= dt; if (toastTime <= 0) $('toast')?.classList.remove('show'); }
   if (chapterTime > 0) { chapterTime -= dt; if(chapterTime<=0) $('chapter-banner').classList.remove('show'); }
   flushToasts();
+  if (arenaNoteUntil && clock >= arenaNoteUntil) arenaNote();
 }
 
 function frame(timestamp) {
@@ -1000,17 +1257,31 @@ function frame(timestamp) {
   if (running) {
     clock += dt;
     ageEffects(dt, frozen);
-    const weather = ambient.update(dt, { phase: game.state === 'menu' ? 'menu' : game.stage, wave: game.wave, enraged: Boolean(game.boss?.enraged) });
-    if (weather === 'thunder') { sound('thunder'); if (moving()) shake = Math.max(shake, 2); }
+    const e=game.eclipse;
+    const weatherPhase=e?.phase==='story' ? (['reveal','wave'].includes(e.shown)?'eclipse-storm':'eclipse-calm') : game.stage;
+    const weather = ambient.update(dt, { phase: game.state === 'menu' ? 'menu' : weatherPhase, wave: game.wave, enraged: Boolean(game.boss?.enraged) });
+    if (!game.eclipse && weather === 'thunder') { sound('thunder'); if (moving()) shake = Math.max(shake, 2); }
   }
   if (frozen) hitStop = Math.max(0, hitStop - dt);
   else { game.update(dt); handleEvents(); runHeldAttacks(dt); }
   musicTick();
   syncUI();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawBackground();
+  ambient.prepare(width,height,dpr,sprites.pond);
   const layout = scene();
-  if (running) emitAmbient(dt, layout);
+  let shell, shellOrigin;
+  ctx.save();
+  if(game.eclipse){
+    shell=game.eclipseShell||{side:'left',hp:1,phase:'vulnerable',phaseTime:0,phaseDuration:1,blocked:true};
+    shellOrigin=bossScreenPosition(shell,layout,clock);
+    const shot=eclipseShot(game.eclipse,eclipseGeometry(layout,shellOrigin),{moving:moving(),source:shellOrigin,clock});
+    if (shot.camera.zoom>1.001) {
+      const cam=shot.camera;
+      ctx.translate(cam.x,cam.y);ctx.scale(cam.zoom,cam.zoom);ctx.translate(-cam.x,-cam.y);
+    }
+  }
+  drawBackground();
+  if (running&&!game.eclipse) emitAmbient(dt, layout);
   ctx.save();
   if (!moving()) shake = 0;
   if (shake > 0) ctx.translate(Math.sin(clock * 73) * shake, Math.cos(clock * 67) * shake * 0.55);
@@ -1018,17 +1289,53 @@ function frame(timestamp) {
     const s = 1 + fx.punch * 0.035;
     ctx.translate(layout.x, layout.y); ctx.scale(s, s); ctx.translate(-layout.x, -layout.y);
   }
-  const intro = cinematic() ? introCamera(layout) : null;
+  const intro = game.boss?.phase==='intro' && cinematic() ? introCamera(layout) : null;
   fx.drawWater(ctx);
-  drawArenaAccents(ctx,layout,{clock,phase:game.state==='menu'?'menu':game.stage,wave:game.wave,combo:game.combo,energy:game.energy,shield:game.shield,reach:game.reach,boss:game.boss});
-  if (game.state !== 'menu') {
+  if(!game.eclipse)drawArenaAccents(ctx,layout,{clock,phase:game.state==='menu'?'menu':game.stage,wave:game.wave,combo:game.combo,energy:game.energy,shield:game.shield,reach:game.reach,boss:game.boss});
+  if(game.eclipse){
+    drawEclipse(ctx,game.eclipse,layout,sprites,{clock,moving:moving(),cache:ambient.cache,source:shellOrigin,
+      drawOriginal(alpha,side,dy=0){
+        ctx.save();ctx.globalAlpha*=alpha;ctx.translate(0,dy);
+        const activity={...frogActivity(),alarm:0};
+        if(game.eclipse.phase==='story'&&game.eclipse.t<STRIKE_DURATION&&game.eclipseStrike){
+          for(const [key,prop] of [['left','waveStrikeLeft'],['right','waveStrikeRight']]){
+            const then=game.eclipseStrike[key], now=then+game.eclipse.t;
+            if(then!==null&&now<STRIKE_DURATION)activity[prop]=now;
+          }
+        }
+        drawFrogTeam(ctx,layout,activity,sprites.actions,sprites.guard,side?{side}:{});
+        ctx.restore();
+      },
+      drawShell(alpha,pose){
+        if(alpha<.005)return;
+        ctx.save();ctx.translate(pose.x,pose.y);ctx.rotate(pose.turn);ctx.scale(1,pose.flatten);ctx.translate(-shellOrigin.x,-shellOrigin.y);ctx.globalAlpha=alpha;
+        drawBoss(ctx,shell,layout,{clock,atlas:sprites.enemies,royal:sprites.royal,quiet:true});ctx.restore();
+      },
+      drawTrueFallback(alpha,pose){
+        ctx.save();ctx.globalAlpha=alpha;
+        const proxy={side:'left',hp:game.eclipse.hp||1,phase:'recover',enraged:true,phaseTime:.45,phaseDuration:.8};
+        const p=bossScreenPosition(proxy,layout,clock);
+        ctx.translate(pose.x-p.x,pose.y-p.y-p.drawSize*.26);
+        drawBoss(ctx,proxy,layout,{clock,atlas:sprites.enemies,royal:sprites.royal,quiet:true});ctx.restore();
+      }
+    });
+  } else if (layout.pondStage) {
     drawFallen(layout);
-    if(game.boss) drawBoss(ctx,game.boss,layout,{clock,atlas:sprites.enemies});
-    for (const enemy of game.enemies) drawEnemy(enemy, layout);
+    paintFrogAura(layout);
+    drawPondActors(ctx,layout,frogActivity(),game.enemies,sprites,{
+      reach:game.reach,reducedMotion:!moving(),frogOpacity:frogOpacity()
+    });
+  } else {
+    if (game.state !== 'menu') {
+      drawFallen(layout);
+      if(game.boss) drawBoss(ctx,game.boss,layout,{clock,atlas:sprites.enemies,royal:sprites.royal});
+      for (const enemy of game.enemies) drawEnemy(enemy,layout);
+    }
+    drawFrogs(layout);
   }
-  drawFrogs(layout);
   if (intro) drawSpotlight(intro);
   fx.draw(ctx, layout);
+  ctx.restore();
   ctx.restore();
   ambient.drawWeather(ctx, clock, !moving());
   drawDanger(layout);
@@ -1040,8 +1347,9 @@ function frame(timestamp) {
 
 Object.defineProperty(window, 'charca', {
   configurable: false,
-  get: () => Object.freeze({ ...game.snapshot(), best, soundOn, assetsLoaded: Object.keys(sprites) })
+  get: () => Object.freeze({ ...game.snapshot(), best, soundOn, audioStatus:soundState(), audioEffects:phoneAudio?.buffered.status ?? 'desktop', assetsLoaded: Object.keys(sprites) })
 });
+phoneAudio?.setup();
 setSoundUI(); setDifficultyUI(); updateProfileUI(); syncUI(); requestAnimationFrame(frame);
 
 // Offline play once the page has loaded over HTTPS (or localhost). Never on file://.

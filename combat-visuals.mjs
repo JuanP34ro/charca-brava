@@ -3,7 +3,8 @@
  * the clock, pauses, model and image loading. Atlas cells face LEFT and occupy
  * a 2 × 2 grid: mosquito, beetle, wasp, Don Zumbón.
  */
-import { drawTinted, drawGlow } from './fx.mjs';
+import { drawTinted, drawGlow } from './fx.mjs?v=blade-1';
+import { projectCreature } from './pond-depth.mjs';
 
 const TAU = Math.PI * 2;
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
@@ -97,16 +98,32 @@ export function enemyScreenPosition(enemy = {}, layout = {}, clock = 0) {
   const target = world.x + side * world.size * 0.25;
   const t = clamp(number(enemy.progress), 0, 1);
   const phase = number(enemy.phase);
+  const sword = layout.waveBlade?.[side < 0 ? 'left' : 'right'];
+  let x = lerp(edge, target, t);
+  let strokeY = world.y;
+  if (sword) {
+    // Match the visual distance at the model's normalized range on wide or narrow screens.
+    const gate = clamp(number(layout.bladeReach,.58),.25,.78);
+    const margin=layout.pondStage ? drawSize*.46+3 : 0;
+    const rawEntry=sword.tip.x+side*drawSize*.28;
+    const entry=layout.pondStage ? clamp(rawEntry,margin,world.width-margin) : rawEntry;
+    const near = lerp(sword.tip.x,sword.hilt.x,.72);
+    x = t <= gate ? lerp(edge,entry,t/gate)
+      : t <= .95 ? lerp(entry,near,(t-gate)/(.95-gate))
+      : lerp(near,target,(t-.95)/.05);
+    const facingHeight = lerp(sword.tip.y,sword.hilt.y,.52);
+    strokeY = lerp(world.y,facingHeight,smooth((t-.18)/.47));
+  }
   const bob = Math.sin(number(clock) * (type === 'wasp' ? 10 : 6) + phase);
-  return {
-    x: lerp(edge, target, t),
-    y: world.y + number(enemy.lane) * Math.min(24, world.arena * 0.05)
+  return projectCreature({
+    x,
+    y: strokeY + number(enemy.lane) * Math.min(sword ? 15 : 24, world.arena * 0.05)
       + bob * (type === 'beetle' ? 2.4 : type === 'wasp' ? 8 : 6),
     size: drawSize * 0.42, drawSize,
     rotation: bob * (type === 'beetle' ? 0.025 : 0.055),
     mirror: side < 0 ? -1 : 1,
     groundY: world.y + drawSize * 0.35
-  };
+  }, enemy, layout.pondStage, clock);
 }
 
 function fallbackBug(ctx, type, size, clock, hp = 1) {
@@ -155,10 +172,41 @@ function warningBadge(ctx, x, y, clock) {
   ctx.restore();
 }
 
+/** Readable ground contacts and reflections go UNDER all sprites. */
+export function drawCreatureSurface(ctx,enemy,p,options={}) {
+  const appear=smooth(number(enemy.progress)/.07), altitude=number(p.altitude), d=p.drawSize;
+  const x=p.x,y=p.groundY, floating=number(p.floatLeaf);
+  if (appear<=0) return;
+  ctx.save();
+  const clock=number(options.clock), rise=clamp(altitude/(d*.75),0,1);
+  ctx.globalAlpha=appear;
+  if (!p.onPad && options.reflect!==false) {
+    reflection(ctx,options.atlas,enemy.type,p,d,y+2,clock,.15*appear*(1-rise*.55));
+  }
+  ctx.globalAlpha=appear;
+  if (floating>.01) {
+    const sign=enemy.side==='left'?1:-1, leafR=d*.47*floating;
+    const wake=leafR*(1.17+.08*Math.sin(clock*5));
+    ctx.strokeStyle=`rgba(129,215,205,${.28*floating})`;ctx.lineWidth=1.05;
+    ctx.beginPath();ctx.ellipse(x-sign*leafR*.43,y+3,wake,Math.max(.5,wake*.3),0,0,TAU);ctx.stroke();
+    ellipse(ctx,x,y+2,leafR,Math.max(.5,leafR*.30),'rgba(1,12,16,.55)');
+    const l=ctx.createLinearGradient(x-leafR,y-8,x+leafR,y+7);
+    l.addColorStop(0,'#487553');l.addColorStop(.58,'#37664f');l.addColorStop(1,'#224f46');
+    ellipse(ctx,x,y,leafR,Math.max(.5,leafR*.26),l);
+    ctx.strokeStyle='rgba(155,205,133,.38)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(x-leafR*.6,y+2);ctx.quadraticCurveTo(x,y-1,x+leafR*.82,y-2);ctx.stroke();
+  }
+  const alpha=(p.onPad ? .3 : .23)*(1-rise*.62);
+  ctx.globalAlpha=appear;
+  ellipse(ctx,x,y,d*(.25+rise*.12),d*(.049+rise*.04),`rgba(1,16,19,${alpha})`);
+  if(altitude===0)ellipse(ctx,x,y,d*.20,d*.030,'rgba(0,12,11,.25)');
+  ctx.restore();
+}
+
 /** Draw a glossy creature, keeping hit effects and health pips readable. */
 export function drawCombatEnemy(ctx, enemy = {}, layout = {}, options = {}) {
   const clock = number(options.clock), reach = number(options.reach, 0.58);
-  const world = dimensions(layout), p = enemyScreenPosition(enemy, world, clock);
+  const world = dimensions(layout), p = options.position || enemyScreenPosition(enemy, layout.pondStage ? layout : world, clock);
   const progress = number(enemy.progress);
   const ready = progress >= reach;
   const perfect = progress >= 0.82 && progress <= 0.96;
@@ -171,10 +219,13 @@ export function drawCombatEnemy(ctx, enemy = {}, layout = {}, options = {}) {
   const appear = smooth(progress / 0.07);
   ctx.save();
   ctx.globalAlpha = appear;
-  ellipse(ctx, p.x, p.groundY, p.drawSize * 0.27, p.drawSize * 0.07, 'rgba(0,18,26,.2)');
-  if (options.reflect !== false) {
-    reflection(ctx, options.atlas, enemy.type, p, p.drawSize, p.groundY + p.drawSize * 0.08, clock,
-      0.2 * appear * (1 - smooth((progress - 0.3) / 0.3)));
+  if (options.floor !== false) {
+    if (layout.pondStage) drawCreatureSurface(ctx,enemy,p,options);
+    else {
+      ellipse(ctx,p.x,p.groundY,p.drawSize*.27,p.drawSize*.07,'rgba(0,18,26,.2)');
+      if (options.reflect!==false)reflection(ctx,options.atlas,enemy.type,p,p.drawSize,p.groundY+p.drawSize*.08,clock,
+        .2*appear*(1-smooth((progress-.3)/.3)));
+    }
   }
   if (ready) targetRing(ctx, p.x, p.y + p.drawSize * 0.08, p.drawSize, perfect, clock);
   ctx.globalAlpha = appear;
@@ -210,14 +261,22 @@ export function drawCombatEnemy(ctx, enemy = {}, layout = {}, options = {}) {
 
 /** Boss remains on its own flank, above the frog team and inside the viewport. */
 export function bossScreenPosition(boss = {}, layout = {}, clock = 0) {
+  boss=boss||{};
   const world = dimensions(layout), side = boss.side === 'right' ? 1 : -1;
   const drawSize = clamp(Math.min(world.width * 0.315, world.size * 0.59), 84, 166);
   const stageX = side < 0 ? drawSize * 0.5 + 13 : world.width - drawSize * 0.5 - 13;
-  const strikeX = clamp(world.x + side * world.size * 0.425, drawSize * 0.5 + 9, world.width - drawSize * 0.5 - 9);
+  let strikeX = clamp(world.x + side * world.size * 0.425, drawSize * 0.5 + 9, world.width - drawSize * 0.5 - 9);
   const clearTop = number(layout.bossTop, world.top + 50);
   const highY = Math.max(clearTop + drawSize * 0.46, world.y - world.size * 0.53);
-  const lowY = Math.max(highY, world.y - drawSize * 0.29);
+  let lowY = Math.max(highY, world.y - drawSize * 0.29);
   const phase = boss.phase || 'telegraph';
+  const blade=layout.royalBlade?.[side<0?'left':'right'];
+  const contact=blade?{x:lerp(blade.hilt.x,blade.tip.x,.29),y:lerp(blade.hilt.y,blade.tip.y,.29)}:null;
+  if(contact){
+    // Put the front edge of the armored plate in the original frog's timed swing.
+    strikeX=clamp(contact.x+side*drawSize*.17,drawSize*.47,world.width-drawSize*.47);
+    lowY=contact.y-drawSize*.16;
+  }
   const phaseProgress = clamp(number(boss.phaseTime) / Math.max(0.001, number(boss.phaseDuration, 1)), 0, 1);
   let approach = 0;
   if (phase === 'charge') approach = smooth(phaseProgress);
@@ -236,7 +295,7 @@ export function bossScreenPosition(boss = {}, layout = {}, clock = 0) {
   return {
     x: lerp(stageX, strikeX, approach) + tremble,
     y: lerp(highY, lowY, approach) + (phase === 'intro' ? introY : bob),
-    size: drawSize * 0.5, drawSize, stageX, highY, strikeX, lowY,
+    size: drawSize * 0.5, drawSize, stageX, highY, strikeX, lowY, contact,
     mirror: side < 0 ? -1 : 1, side, phase, phaseProgress, approach,
     rotation: side * (phase === 'charge' ? -0.12 : phase === 'recover' ? 0.08 : 0.015 * Math.sin(number(clock) * 4))
   };
@@ -257,6 +316,7 @@ function bossPath(ctx, p, color, clock) {
 /** The phase cue is visual; accessible phase instructions live in the DOM HUD. */
 export function drawBoss(ctx, boss, layout = {}, options = {}) {
   if (!boss || number(boss.hp) <= 0) return null;
+  const baseAlpha=ctx.globalAlpha;
   const clock = number(options.clock), p = bossScreenPosition(boss, layout, clock);
   const vulnerable = p.phase === 'vulnerable';
   const blocked = Boolean(boss.blocked);
@@ -271,13 +331,13 @@ export function drawBoss(ctx, boss, layout = {}, options = {}) {
   ctx.globalCompositeOperation = 'lighter';
   const auraRgb = blocked ? '104,255,209' : vulnerable ? '255,205,94' : enraged ? '255,70,50' : '150,90,235';
   const auraPulse = enraged ? 0.55 + 0.25 * Math.sin(clock * 9) : 0.42 + 0.1 * Math.sin(clock * 3);
-  drawGlow(ctx, auraRgb, p.x, p.y, p.drawSize * (enraged ? 0.9 : 0.75), auraPulse, 0.05);
+  if(!options.quiet)drawGlow(ctx, auraRgb, p.x, p.y, p.drawSize * (enraged ? 0.9 : 0.75), auraPulse, 0.05);
   ctx.globalCompositeOperation = 'source-over';
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = baseAlpha;
   ellipse(ctx, p.x, waterY, p.drawSize * 0.40, p.drawSize * 0.09, 'rgba(1,11,30,.28)');
-  if (options.atlas) reflection(ctx, options.atlas, 'boss', p, p.drawSize, waterY, clock, 0.16);
+  if (options.atlas && !options.royal?.naturalWidth) reflection(ctx, options.atlas, 'boss', p, p.drawSize, waterY, clock, 0.16);
   // Estela de imágenes fantasma mientras embiste.
-  if (p.phase === 'charge' && options.atlas) {
+  if (p.phase === 'charge' && options.atlas && !options.royal?.naturalWidth) {
     for (let i = 3; i >= 1; i--) {
       const ghost = bossScreenPosition({ ...boss, phaseTime: Math.max(0, number(boss.phaseTime) - i * 0.05) }, layout, clock);
       ctx.save();
@@ -287,12 +347,12 @@ export function drawBoss(ctx, boss, layout = {}, options = {}) {
       ctx.restore();
     }
   }
-  if (vulnerable || blocked) {
+  if (!options.quiet && (vulnerable || blocked)) {
     ctx.strokeStyle = color; ctx.lineWidth = blocked ? 2.2 : 3;
-    ctx.globalAlpha = 0.8;
+    ctx.globalAlpha = 0.8*baseAlpha;
     ctx.beginPath(); ctx.arc(p.x, p.y, p.drawSize * 0.50,
       -Math.PI / 2, -Math.PI / 2 + TAU * (1 - p.phaseProgress)); ctx.stroke();
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = baseAlpha;
   }
 
   const flash = clamp(number(boss.hitFlash) / 0.18, 0, 1);
@@ -301,10 +361,13 @@ export function drawBoss(ctx, boss, layout = {}, options = {}) {
   ctx.scale(p.mirror * breathe * (1 + flash * 0.07), breathe * (1 - flash * 0.08));
   const tint = flash > 0 ? { rgb: '255,246,205', amount: flash * 0.8 }
     : enraged ? { rgb: '255,60,40', amount: 0.14 + 0.08 * Math.sin(clock * 9) } : null;
-  if (!atlasCell(ctx, options.atlas, 'boss', p.drawSize, tint)) fallbackBug(ctx, 'boss', p.drawSize, clock);
+  if (options.royal?.naturalWidth) {
+    const img=options.royal,w=p.drawSize*1.12,h=w*img.naturalHeight/img.naturalWidth;
+    ctx.drawImage(img,-w/2,-h*.54,w,h);
+  } else if (!atlasCell(ctx, options.atlas, 'boss', p.drawSize, tint)) fallbackBug(ctx, 'boss', p.drawSize, clock);
   ctx.restore();
 
-  if (vulnerable) {
+  if (!options.quiet && vulnerable) {
     ctx.save();
     const required = Math.min(4, Math.max(1, number(boss.requiredHits, 2)));
     for (let i = 0; i < required; i++) {

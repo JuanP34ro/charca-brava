@@ -2,6 +2,17 @@
 
 Un juego de defensa con dos ranas, espadas, seis oleadas, mejoras y el jefe final Don Zumbón. Funciona con controles táctiles o teclado y guarda récords y medallas en el navegador.
 
+## Duelo de Don Zumbón
+
+Esta rama contiene la versión revisada de Charca Brava: seis oleadas, primer duelo, transformación de Solar y Lunar y batalla del Eclipse.
+
+- En el primer duelo, el ataque cuenta cuando la hoja llega al caparazón.
+- En el picado, toca **Solar** al destello dorado. Para devolver la onda, toca **ambas espadas**, una tras otra.
+- Si pierdes en el Eclipse, puedes reintentar sin repetir la escena.
+- El audio del juego está preparado para iPhone. Usa el botón del altavoz para activarlo y probarlo.
+
+Para jugar desde el código, sirve la raíz con `python3 -m http.server 8000` y abre `http://localhost:8000`. Añade `?prueba=final` para activar una prueba del combate final que no guarda récords ni medallas. Para verificar el código: `node --test tests/*.mjs`.
+
 ## Novedades (versión 6): espectáculo
 
 - **Entrada de cine de Don Zumbón**: franjas de cine, la interfaz se aparta, la cámara se acerca, cae un relámpago y el jefe se desploma desde el cielo con onda expansiva antes de que empiece el duelo. Durante la entrada no puede atacar ni recibir golpes, y el reloj del duelo no corre.

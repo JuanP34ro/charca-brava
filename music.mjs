@@ -43,7 +43,7 @@ export class Music {
 
   attach(ctx, noise) {
     if (this.ctx === ctx) return;
-    this.ctx = ctx; this.noise = noise;
+    this.ctx = ctx; this.noise = noise; this.playing = false; this.next = 0;
     const compressor = ctx.createDynamicsCompressor();
     compressor.threshold.value = -18; compressor.ratio.value = 3;
     this.bus = ctx.createGain(); /*bus*/ this.bus.gain.value = 0;

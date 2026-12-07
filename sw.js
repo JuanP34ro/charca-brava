@@ -1,18 +1,45 @@
 // Charca Brava · service worker para jugar sin conexión.
 // Red primero (así cada versión nueva llega en cuanto hay conexión) y,
 // si falla, la copia guardada. Solo archivos del propio juego.
-const CACHE = 'charca-brava-v6';
+const CACHE = 'charca-brava-duelo-2';
 const FILES = [
-  './', './index.html', './style.css?v=adventure-6', './game.mjs?v=adventure-6',
-  './core.mjs?v=adventure-6', './frog-animation.mjs', './combat-visuals.mjs', './profile.mjs',
-  './fx.mjs', './ambient.mjs', './music.mjs', './manifest.webmanifest',
+  './', './index.html', './style.css?v=duelo-2', './game.mjs?v=duelo-2',
+  './core.mjs?v=duelo-2', './frog-animation.mjs?v=pond-1', './combat-visuals.mjs?v=duelo-2', './profile.mjs',
+  './pond-depth.mjs', './pond-painter.mjs',
+  './fx.mjs', './fx.mjs?v=blade-1', './sword-timing.mjs', './ambient.mjs', './music.mjs?v=audio-trial-1', './phone-audio.mjs', './buffered-phone-fx.mjs', './phone-clips.mjs', './assets/audio/combat-buffer.wav', './manifest.webmanifest',
+  './eclipse.mjs', './duel-actors.mjs', './duel-rig.mjs', './assets/solar-poses.webp', './assets/lunar-poses.webp', './assets/diving-beetle.webp', './eclipse-shots.mjs', './eclipse-scene.mjs', './assets/royal-beetle.webp', './assets/eclipse-beetle.webp', './assets/eclipse-crown.webp', './assets/solar.webp', './assets/lunar.webp',
   './assets/frogs-guard.png', './assets/frog-actions-v2.png', './assets/enemies-v3.png', './assets/pond.webp',
   './assets/hero.webp', './assets/frogs-clang.png', './assets/frogs-surprise.png', './assets/frogs-wink.png',
   './assets/icons/apple-touch-icon.png', './assets/icons/icon-192.png', './assets/icons/favicon-64.png'
 ];
 
+const AUDIO = [
+  'wave-1','wave-2','wave-3','wave-4','wave-5','wave-6','intro','boss','boss-rage',
+  'fx-ready','fx-silent','fx-swing','fx-cut','fx-plate','fx-hit','fx-armor','fx-perfect','fx-damage',
+  'fx-shield','fx-croak','fx-thunder','fx-boss','fx-power','fx-win'
+].map(name=>'./assets/audio/'+name+'.m4a');
+
+/** Safari asks for small byte ranges when probing the native media files. */
+async function audioRange(request,range) {
+  const match=/^bytes=(\d*)-(\d*)$/i.exec(range);
+  if(!match || (!match[1]&&!match[2]))return fetch(request);
+  const local=await caches.open(CACHE);
+  const cached=await local.match(request.url);
+  if(!cached)return fetch(request);
+  const buffer=await cached.arrayBuffer(), size=buffer.byteLength;
+  const start=match[1]?Number(match[1]):Math.max(0,size-Number(match[2]));
+  const end=match[1]&&match[2]?Math.min(size-1,Number(match[2])):size-1;
+  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>=size||start>end) {
+    return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});
+  }
+  return new Response(buffer.slice(start,end+1),{status:206,headers:{
+    'Content-Type':'audio/mp4','Content-Range':`bytes ${start}-${end}/${size}`,
+    'Content-Length':String(end-start+1),'Accept-Ranges':'bytes'
+  }});
+}
+
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll([...FILES,...AUDIO])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
@@ -24,8 +51,17 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  const range=request.headers.get('Range');
+  if(range && new URL(request.url).pathname.endsWith('.m4a')){
+    event.respondWith(audioRange(request,range).catch(()=>fetch(request)));
+    return;
+  }
+  if (new URL(request.url).pathname.includes('/assets/audio/')) {
+    event.respondWith(caches.open(CACHE).then(async cache => (await cache.match(request)) || fetch(request)));
+    return;
+  }
   event.respondWith(fetch(request).then(response => {
-    if (response.ok && response.type === 'basic') {
+    if (response.status === 200 && response.type === 'basic') {
       const copy = response.clone();
       event.waitUntil(caches.open(CACHE).then(cache => cache.put(request, copy)));
     }
