@@ -1,13 +1,15 @@
 # Dibujos nuevos para el Eclipse: lista y prompts
 
-**Estado:** los 4 dibujos imprescindibles (11 imágenes) ya están en el juego. Los opcionales (5 y 6) siguen pendientes.
+**Estado:** ya están en el juego los 4 dibujos imprescindibles (11 imágenes) y la segunda tanda (golpeadas y victoria, 4 imágenes). Los opcionales (5 y 6) siguen pendientes.
 
-Para volver a montarlos, por ejemplo si cambias una pose, ejecuta `python3 tools/montar_poses.py CARPETA_CON_LOS_PNG`. Crea:
+Para volver a montarlos, por ejemplo si cambias una pose, ejecuta `python3 tools/montar_poses.py CARPETA_CON_LOS_PNG [OTRA_CARPETA…]`. Crea:
 
-- `solar-poses-up.webp` y `lunar-poses-up.webp`.
+- `solar-poses-up.webp` y `lunar-poses-up.webp`: 6 casillas de 645×540 (guardia, preparación, estocada, recuperación, golpeada y victoria).
 - `frog-fallen.webp`, `frog-kneel.webp` y `frog-ascend.webp`.
 
-También actualiza los puntos de pies, empuñadura y punta en `duel-rig.mjs`. La cruz de cada espada está medida a mano dentro del script (`HILT`): si cambia el dibujo, hay que medirla otra vez.
+También actualiza los puntos de pies, empuñadura y punta en `duel-rig.mjs`. La cruz de cada espada está medida a mano dentro del script (`HILT`): si cambia el dibujo, hay que medirla otra vez. Si una pose llega dibujada a otro tamaño, se corrige en `SCALE_FIX` para que la cabeza mida lo mismo en todas.
+
+Si cambias las tiras, sube también la versión `?v=poses-…` en `game.mjs` y `sw.js`, para que ningún móvil mezcle el código nuevo con la tira antigua.
 
 ## Cómo generarlos
 
@@ -23,7 +25,7 @@ También actualiza los puntos de pies, empuñadura y punta en `duel-rig.mjs`. La
 - Medidas finales (las monto yo):
   - Tiras de **1720×316 px**: 4 casillas de 430×316.
   - Los pies, en la línea **y = 311** de cada casilla.
-  - La rana mide unos 250 px de alto. Es la misma escala que las poses antiguas (el script monta ahora casillas de 645×474, a 1,5×).
+  - La rana mide unos 250 px de alto. Es la misma escala que las poses antiguas (el script monta ahora casillas de 645×540: 1,5× de ancho y más altas para las espadas en alto).
 
 Los prompts están en inglés porque los generadores de imágenes lo entienden mejor. Pega primero el **estilo común** y después el prompt de cada dibujo.
 
@@ -87,7 +89,7 @@ A cute cartoon green frog with a cream belly and big eyes, exactly like the atta
 
 ## Segunda tanda: el fallo y la victoria
 
-Ahora mismo, cuando fallas, Solar y Lunar solo se echan un poco hacia atrás. En el final reciben la corona quietas, en guardia. Con estas 4 poses se entendería de un vistazo que les han dado y que han ganado.
+Ya están en el juego. Antes, cuando fallabas, Solar y Lunar solo se echaban un poco hacia atrás, y en el final recibían la corona quietas, en guardia. Con estas 4 poses se entiende de un vistazo que les han dado y que han ganado.
 
 Igual que antes: pega el **estilo común** delante, una pose por imagen, fondo transparente y mirando a la derecha. Nombres de archivo: `solar-05-golpeada.png`, `solar-06-victoria.png`, `lunar-05-golpeada.png` y `lunar-06-victoria.png`.
 
@@ -136,6 +138,8 @@ A magical pearl-white crescent moon with a soft cyan glow and a few tiny stars, 
 ## Cómo se usan en el juego
 
 - **Tiras 1 y 2:** ya no hace falta inclinar la cabeza por código. Solo se añade un pequeño giro en la estocada y en la recuperación.
+- **7 y 8, golpeadas:** cuando fallas, en cuanto las alcanza la onda (o cae el cuerno del picado) retroceden hacia fuera con esta pose; al final vuelven a la guardia con la recuperación.
+- **9 y 10, victoria:** con el estallido de Don Zumbón alzan las armas y dan un saltito; la corona vuela hacia ellas y cae entre las dos.
 - **3 y 4, la historia:**
   1. Las ranas quedan tumbadas, con la cabeza hacia fuera.
   2. Cuando salen el sol y la luna, se arrodillan de cara a su compañera.

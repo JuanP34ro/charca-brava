@@ -1,14 +1,15 @@
 """Monta las poses dibujadas del Eclipse en los archivos que usa el juego.
 
 Uso (necesita Pillow, solo para desarrollo):
-    python3 tools/montar_poses.py CARPETA_CON_LOS_PNG
+    python3 tools/montar_poses.py CARPETA [OTRA_CARPETA…]
 
-La carpeta debe tener los 11 PNG con fondo transparente que pide docs/DIBUJOS.md:
+Entre las carpetas deben estar los 15 PNG con fondo transparente que pide docs/DIBUJOS.md:
     solar-01-guardia, solar-02-preparacion, solar-03-estocada, solar-04-recuperacion,
-    lunar-01-… (los mismos cuatro), frog-01-tumbada, frog-02-arrodillada y frog-ascend.
+    solar-05-golpeada, solar-06-victoria, lunar-01-… (las mismas seis), frog-01-tumbada,
+    frog-02-arrodillada y frog-ascend.
 
 Crea en assets/:
-    solar-poses-up.webp y lunar-poses-up.webp: tiras de 4 casillas de 645×474. Cada rana a la escala
+    solar-poses-up.webp y lunar-poses-up.webp: tiras de 6 casillas de 645×540. Cada rana a la escala
         de las poses antiguas y con los pies en la misma línea.
     frog-fallen.webp, frog-kneel.webp y frog-ascend.webp: las ranas de la historia, a la escala de
         frog-actions-v2.png.
@@ -23,17 +24,21 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / 'assets'
-CELL_W, CELL_H = 645, 474           # 1,5 × la casilla antigua de 430×316: más nitidez en iPhone
+CELL_W, CELL_H = 645, 540           # 1,5 × el ancho de la casilla antigua; más alta para las espadas en alto
 GROUND = 0.984                      # fila de la casilla donde apoyan los dedos
 FOOT_Y = 0.9676                     # punto de apoyo (un poco por encima de los dedos), como antes
 # Escala dibujo → casilla: el cuerpo (cabeza a pies) mide lo mismo que en las poses antiguas.
 SCALE = {'solar': 0.3375, 'lunar': 0.3405}
+# Algunas poses vinieron dibujadas más pequeñas: corrección para que la cabeza mida lo mismo en todas.
+SCALE_FIX = {('solar', 5): 1.06, ('lunar', 5): 1.24}
+# Punta de la hoja medida a mano cuando la automática se confundiría (p. ej., con la bufanda).
+TIP = {('lunar', 4): (.045, .86)}
 # Cruz de la espada en cada dibujo (fracciones de la imagen original), medida a ojo con rejilla.
 HILT = {
-    'solar': [(.705, .435), (.275, .235), (.775, .335), (.695, .455)],
-    'lunar': [(.675, .425), (.315, .560), (.815, .315), (.680, .440)],
+    'solar': [(.705, .435), (.275, .235), (.775, .335), (.695, .455), (.660, .395), (.765, .310)],
+    'lunar': [(.675, .425), (.315, .560), (.815, .315), (.680, .440), (.310, .650), (.700, .260)],
 }
-POSES = ['01-guardia', '02-preparacion', '03-estocada', '04-recuperacion']
+POSES = ['01-guardia', '02-preparacion', '03-estocada', '04-recuperacion', '05-golpeada', '06-victoria']
 # Ranas de la historia: escala respecto a frog-actions-v2.png y puntos (fracciones de la imagen original):
 # ground = apoyo en el nenúfar (o pies, si flota), chest = pecho, donde llega el rayo de luz.
 STORY = {
@@ -70,16 +75,26 @@ def tip(img, hilt, left=False):
     return int(hilt[0] * w) + (row[0] + row[2]) / 2, y0 + 1
 
 
-def sheet(folder, who):
-    k = SCALE[who]
-    out = Image.new('RGBA', (CELL_W * 4, CELL_H), (0, 0, 0, 0))
+def find(folders, name):
+    for folder in folders:
+        if (folder / name).exists():
+            return folder / name
+    raise SystemExit(f'Falta {name} en las carpetas indicadas')
+
+
+def sheet(folders, who):
+    out = Image.new('RGBA', (CELL_W * len(POSES), CELL_H), (0, 0, 0, 0))
     rig = []
     for i, pose in enumerate(POSES):
-        img = Image.open(folder / f'{who}-{pose}.png').convert('RGBA')
+        k = SCALE[who] * SCALE_FIX.get((who, i), 1)
+        img = Image.open(find(folders, f'{who}-{pose}.png')).convert('RGBA')
         w, h = img.size
         fx, fy = feet(img)
         hx, hy = HILT[who][i][0] * w, HILT[who][i][1] * h
-        tx, ty = tip(img, HILT[who][i], left=(who == 'lunar' and i == 1))
+        if (who, i) in TIP:
+            tx, ty = TIP[(who, i)][0] * w, TIP[(who, i)][1] * h
+        else:
+            tx, ty = tip(img, HILT[who][i], left=(who == 'lunar' and i == 1))
         x0, y0, x1, y1 = alpha_box(img, 8)
         # Colocación: los dedos en GROUND y el dibujo entero dentro de la casilla.
         left, right = (fx - x0) * k + 4, (x1 - fx) * k + 4
@@ -99,9 +114,9 @@ def sheet(folder, who):
     return rig
 
 
-def story_sprite(folder, key):
+def story_sprite(folders, key):
     name, k, ground, chest = STORY[key]
-    img = Image.open(folder / f'{name}.png').convert('RGBA')
+    img = Image.open(find(folders, f'{name}.png')).convert('RGBA')
     w, h = img.size
     x0, y0, x1, y1 = alpha_box(img, 8)
     crop = img.crop((x0, y0, x1, y1))
@@ -114,11 +129,11 @@ def story_sprite(folder, key):
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) < 2:
         raise SystemExit(__doc__)
-    folder = Path(sys.argv[1])
-    pose_rig = [sheet(folder, 'solar'), sheet(folder, 'lunar')]
-    story_rig = {key: story_sprite(folder, key) for key in STORY}
+    folders = [Path(arg) for arg in sys.argv[1:]]
+    pose_rig = [sheet(folders, 'solar'), sheet(folders, 'lunar')]
+    story_rig = {key: story_sprite(folders, key) for key in STORY}
     rig_file = ROOT / 'duel-rig.mjs'
     text = rig_file.read_text()
     text = re.sub(r'^export const POSE_RIG=.*$', 'export const POSE_RIG=' + json.dumps(pose_rig) + ';', text, flags=re.M)

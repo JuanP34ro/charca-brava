@@ -1,6 +1,6 @@
-import { drawEclipse, eclipseGeometry, eclipseShot } from './eclipse-scene.mjs?v=duelo-6';
-import { BossDirector } from './boss-fx.mjs?v=duelo-6';
-import { DuelDirector } from './duel-fx.mjs?v=duelo-6';
+import { drawEclipse, eclipseGeometry, eclipseShot } from './eclipse-scene.mjs?v=duelo-7';
+import { BossDirector } from './boss-fx.mjs?v=duelo-7';
+import { DuelDirector } from './duel-fx.mjs?v=duelo-7';
 import { GameModel, DIFFICULTIES, POWER_NAMES, WAVE_SECONDS, ROUND_SECONDS, UPGRADES } from './core.mjs?v=duelo-2';
 import { drawFrogTeam, drawWaveBladeTrail, waveSword, ATTACK_DURATION, HURT_DURATION, SUPER_DURATION, POWER_DURATION } from './frog-animation.mjs?v=pond-1';
 import { enemyScreenPosition, drawCombatEnemy, bossScreenPosition, drawBoss, drawArenaAccents } from './combat-visuals.mjs?v=duelo-3';
@@ -66,7 +66,7 @@ function held(side) {
 }
 const sprites = {};
 let currentFinaleLine='';
-const SPRITE_FILES = { guard: 'frogs-guard.png', actions: 'frog-actions-v2.png', pond: 'pond.webp', enemies: 'enemies-v3.png', royal:'royal-beetle.webp', eclipseBoss:'eclipse-beetle.webp', solar:'solar.webp', lunar:'lunar.webp', crown:'eclipse-crown.webp', divingBoss:'diving-beetle.webp', solarSet:'solar-poses-up.webp', lunarSet:'lunar-poses-up.webp', fallen:'frog-fallen.webp', kneel:'frog-kneel.webp', ascend:'frog-ascend.webp' };
+const SPRITE_FILES = { guard: 'frogs-guard.png', actions: 'frog-actions-v2.png', pond: 'pond.webp', enemies: 'enemies-v3.png', royal:'royal-beetle.webp', eclipseBoss:'eclipse-beetle.webp', solar:'solar.webp', lunar:'lunar.webp', crown:'eclipse-crown.webp', divingBoss:'diving-beetle.webp', solarSet:'solar-poses-up.webp?v=poses-6', lunarSet:'lunar-poses-up.webp?v=poses-6', fallen:'frog-fallen.webp', kneel:'frog-kneel.webp', ascend:'frog-ascend.webp' };
 const LOADING_LINES = ['Afilando espadas…', 'Llenando la charca…', 'Despertando a las ranas…', 'Molestando a Don Zumbón…'];
 let spritesDone = 0;
 function spriteSettled() {

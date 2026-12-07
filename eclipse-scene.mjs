@@ -1,9 +1,9 @@
-import { GOLD, playerPose, duelPosePoints, bladeIntersection, crossPlan, divePose, paintFrogSprite, paintDiveSprite, bladeStreak } from './duel-actors.mjs?v=duelo-6';
-import { DIVE_RIG, STORY_RIG } from './duel-rig.mjs?v=duelo-6';
+import { GOLD, playerPose, victoryPose, duelPosePoints, bladeIntersection, crossPlan, divePose, paintFrogSprite, paintDiveSprite, bladeStreak } from './duel-actors.mjs?v=duelo-7';
+import { DIVE_RIG, STORY_RIG } from './duel-rig.mjs?v=duelo-7';
 import { drawGlow as glowUnsafe, drawTinted } from './fx.mjs?v=blade-1';
 import { computeFrogPose } from './frog-animation.mjs?v=pond-1';
 import { eclipseGeometry, eclipseShot, clamp, ease, mix, quad, point } from './eclipse-shots.mjs';
-import { silhouette, starLines, COLORS } from './boss-fx.mjs?v=duelo-6';
+import { silhouette, starLines, COLORS } from './boss-fx.mjs?v=duelo-7';
 export { eclipseGeometry, eclipseShot };
 
 function drawGlow(ctx,...args){ctx.save();glowUnsafe(ctx,...args);ctx.restore();}
@@ -337,12 +337,12 @@ function cosmos(ctx,s,g,frogs,sky,clock,moving){
     ctx.restore();
   }
 }
-function heroes(ctx,s,e,g,sprites,clock,moving,drawOriginal){
+function heroes(ctx,s,e,g,sprites,clock,moving,drawOriginal,won=-1){
   if(s.heroic<=.002)return {};
   const anchors={};
   ['left','right'].forEach((side,i)=>{
     const a=i?g.right:g.left, rgb=hues[i];
-    const pose=playerPose(e,g,side,clock,s.story,s.landing);
+    const pose=victoryPose(playerPose(e,g,side,clock,s.story,s.landing),won,g,moving);
     const points=duelPosePoints(pose);
     anchors[side]={...points,pose};
     contactShadow(ctx,pose.x,pose.y+s.landing+2,g.size*.161,g.size*.036,.57*s.heroic);
@@ -643,7 +643,7 @@ export function drawEclipse(ctx,e,l,sprites,{clock,moving,cache,source,drawOrigi
   const sky=view&&director.skyDisc?director.skyDisc(view):{x:g.x,y:s.boss.shadowY-s.boss.altitude-s.boss.size*.34,r:Math.min(g.size*.26,s.boss.size*.19)};
   cosmos(ctx,s,g,frogs,sky,clock,moving);
   // Los dibujos de Solar y Lunar ya miran hacia arriba, a Don Zumbón.
-  const anchors=heroes(ctx,s,e,g,sprites,clock,moving,drawOriginal);
+  const anchors=heroes(ctx,s,e,g,sprites,clock,moving,drawOriginal,ending?director.finisher.t:-1);
   spell(ctx,s,e,g,l,moving,anchors,clock);
   if(d)diveEffects(ctx,d,e,g,moving,true);
   if(view)director.drawFront(ctx,view,clock);
