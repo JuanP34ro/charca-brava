@@ -8,7 +8,7 @@ export const GOLD='255,202,117',BLUE='104,226,255';
 const activePhase=['charge','window','counter','miss'];
 /** Giro (radianes) que levanta la espada hacia Don Zumbón, que vuela por encima de las ranas.
  *  Positivo = hacia el cielo; se aplica con el espejo de cada rana para que las dos miren arriba. */
-export const AIM={look:.11,wave:{left:.36,right:.44},dive:.17,miss:.12};
+export const AIM={look:.06,wave:{left:.36,right:.44},dive:.17,miss:.12};
 export function playerPose(e,g,side,clock,story,inAir,align=true) {
   const idx=side===LEFT?0:1, anchor=idx?g.right:g.left, mirror=idx?-1:1;
   const elapsed=e.visualTime-(e.swings?.[side]??-99);
@@ -95,14 +95,62 @@ export function forecastSolar(e,g){
   const virtual={...e,move:'dive',phase:'counter',visualTime:.20,t:.20,swings:{left:0,right:null}};
   return duelPosePoints(playerPose(virtual,g,LEFT,0,false,0)).tip;
 }
+/** Cabeza de cada pose de guardia (coordenadas de la celda): el dibujo es de perfil, así que para mirar
+ *  a Don Zumbón la cabeza se inclina hacia atrás sobre la barbilla (pivot), sin abrir huecos en el cuello.
+ *  gaze: hacia dónde mira ya el dibujo (radianes sobre la horizontal); max: inclinación máxima. */
+const SOLAR_HEAD={poly:[[.15,.10],[.70,.10],[.70,.28],[.65,.36],[.652,.52],[.60,.53],[.52,.535],[.47,.50],[.43,.458],[.38,.448],[.33,.47],[.15,.47]],
+  pivot:[.625,.52],eye:[.54,.37],gaze:.40,max:.34};
+const SOLAR_WIND={poly:[[.35,.10],[.80,.10],[.80,.42],[.715,.44],[.705,.495],[.66,.53],[.58,.535],[.53,.52],[.50,.45],[.46,.39],[.43,.36],[.40,.355],[.35,.36]],
+  pivot:[.68,.52],eye:[.62,.42],gaze:.15,max:.20};
+const LUNAR_HEAD={poly:[[.25,.10],[.66,.10],[.66,.40],[.64,.44],[.625,.47],[.58,.465],[.52,.455],[.46,.44],[.42,.425],[.40,.41],[.25,.41]],
+  pivot:[.585,.46],eye:[.52,.31],gaze:.15,max:.36};
+const LUNAR_GUARD={poly:[[.20,.10],[.62,.10],[.62,.36],[.59,.42],[.56,.455],[.50,.45],[.44,.435],[.38,.415],[.33,.405],[.20,.40]],
+  pivot:[.50,.445],eye:[.44,.31],gaze:.2,max:.34};
+export const HEAD_RIG=[[SOLAR_HEAD,SOLAR_WIND,null,SOLAR_HEAD],[LUNAR_HEAD,LUNAR_HEAD,null,LUNAR_GUARD]];
+/** Inclinación de cabeza que lleva la mirada de la rana hasta target (punto en pantalla). */
+export function headAim(p,target){
+  const rig=HEAD_RIG[p.idx]?.[p.frame];
+  if(!rig||!target)return 0;
+  const {w,h,foot}=duelPosePoints(p), eye=project(p,...rig.eye,...foot,w,h);
+  const elev=Math.atan2(eye.y-target.y,p.mirror*(target.x-eye.x));
+  return clamp(elev-rig.gaze+p.mirror*p.angle,0,rig.max);
+}
+const heads=new WeakMap();
+function bakeHead(img,idx,frame){
+  let all=heads.get(img);
+  if(!all){all=new Map();heads.set(img,all);}
+  const key=idx*4+frame;
+  if(all.has(key))return all.get(key);
+  const rig=HEAD_RIG[idx]?.[frame];let out=null;
+  try{
+    if(rig&&typeof document!=='undefined'){
+      const cw=img.naturalWidth/4,ch=img.naturalHeight;
+      const make=()=>{const c=document.createElement('canvas');c.width=Math.round(cw);c.height=ch;return c;};
+      const trace=c=>{c.beginPath();rig.poly.forEach(([x,y],i)=>i?c.lineTo(x*cw,y*ch):c.moveTo(x*cw,y*ch));c.closePath();};
+      const head=make(),body=make();
+      let c=head.getContext('2d');trace(c);c.clip();c.drawImage(img,frame*cw,0,cw,ch,0,0,cw,ch);
+      c=body.getContext('2d');c.drawImage(img,frame*cw,0,cw,ch,0,0,cw,ch);
+      c.globalCompositeOperation='destination-out';trace(c);c.fill();
+      out={head,body,rig};
+    }
+  }catch{out=null;}
+  all.set(key,out);return out;
+}
 export function paintFrogSprite(ctx,sprites,p,alpha){
   const img=(p.idx?sprites.lunarSet:sprites.solarSet)||null;
   if(!usable(img))return false;
   const points=duelPosePoints(p);
   const cellW=img.naturalWidth/4,cellH=img.naturalHeight;
-  const [ax,ay]=points.foot;
+  const [ax,ay]=points.foot, x0=-ax*points.w, y0=-ay*points.h;
+  const tilt=p.look||0, baked=tilt>.004?bakeHead(img,p.idx,p.frame):null;
   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.angle);ctx.scale(p.mirror,1);ctx.globalAlpha*=alpha;
-  ctx.drawImage(img,p.frame*cellW,0,cellW,cellH,-ax*points.w,-ay*points.h,points.w,points.h);
+  if(baked){
+    // La cabeza va detrás del cuerpo: al echarse atrás se mete bajo la hombrera o la bufanda.
+    const px=x0+baked.rig.pivot[0]*points.w, py=y0+baked.rig.pivot[1]*points.h;
+    ctx.save();ctx.translate(px,py);ctx.rotate(-tilt);ctx.translate(-px,-py);
+    ctx.drawImage(baked.head,x0,y0,points.w,points.h);ctx.restore();
+    ctx.drawImage(baked.body,x0,y0,points.w,points.h);
+  } else ctx.drawImage(img,p.frame*cellW,0,cellW,cellH,x0,y0,points.w,points.h);
   ctx.restore();return true;
 }
 export function divePose(e,g,s,clock,moving){

@@ -1,4 +1,4 @@
-import { GOLD, playerPose, duelPosePoints, bladeIntersection, crossPlan, divePose, paintFrogSprite, paintDiveSprite, bladeStreak } from './duel-actors.mjs';
+import { GOLD, playerPose, duelPosePoints, bladeIntersection, crossPlan, divePose, paintFrogSprite, paintDiveSprite, bladeStreak, headAim } from './duel-actors.mjs';
 import { DIVE_RIG } from './duel-rig.mjs';
 import { drawGlow as glowUnsafe } from './fx.mjs?v=blade-1';
 import { eclipseGeometry, eclipseShot, clamp, ease, mix, quad, point } from './eclipse-shots.mjs';
@@ -229,12 +229,21 @@ function starLanes(ctx,g,l,s,moving) {
     }
   });
 }
-function heroes(ctx,s,e,g,sprites,clock,moving,drawOriginal){
+/** Mirada de cada rana: sigue a Don Zumbón con suavidad; en la estocada la cabeza vuelve al dibujo. */
+const gaze={left:{v:0,at:null},right:{v:0,at:null}};
+function steer(side,want,clock){
+  const q=gaze[side];
+  const dt=q.at===null||clock<q.at?1:Math.min(.1,clock-q.at);
+  q.at=clock;q.v+=(want-q.v)*(1-Math.exp(-dt*9));
+  return q.v;
+}
+function heroes(ctx,s,e,g,sprites,clock,moving,drawOriginal,target=null){
   if(s.heroic<=.002)return {};
   const anchors={};
   ['left','right'].forEach((side,i)=>{
     const a=i?g.right:g.left, rgb=hues[i];
     const pose=playerPose(e,g,side,clock,s.story,s.landing);
+    pose.look=steer(side,headAim(pose,target),clock);
     const points=duelPosePoints(pose);
     anchors[side]={...points,pose};
     contactShadow(ctx,pose.x,pose.y+s.landing+2,g.size*.161,g.size*.036,.57*s.heroic);
@@ -537,7 +546,9 @@ export function drawEclipse(ctx,e,l,sprites,{clock,moving,cache,source,drawOrigi
     }));
   }
   starLanes(ctx,g,l,s,moving);
-  const anchors=heroes(ctx,s,e,g,sprites,clock,moving,drawOriginal);
+  // Las ranas miran a la cara de Don Zumbón o, en el picado, a su cuerno.
+  const target=ending?null:d&&d.alpha>.5?d.horn:b.alpha>.1?{x:b.x-b.size*.039,y:b.y-b.size*.236}:null;
+  const anchors=heroes(ctx,s,e,g,sprites,clock,moving,drawOriginal,target);
   spell(ctx,s,e,g,l,moving,anchors,clock);
   if(d)diveEffects(ctx,d,e,g,moving,true);
   if(view)director.drawFront(ctx,view,clock);
