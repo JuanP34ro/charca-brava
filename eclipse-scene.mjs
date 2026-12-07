@@ -1,9 +1,9 @@
-import { GOLD, playerPose, victoryPose, duelPosePoints, bladeIntersection, crossPlan, divePose, paintFrogSprite, paintDiveSprite, bladeStreak } from './duel-actors.mjs?v=duelo-9';
-import { DIVE_RIG, STORY_RIG } from './duel-rig.mjs?v=duelo-9';
+import { GOLD, playerPose, victoryPose, duelPosePoints, bladeIntersection, crossPlan, divePose, paintFrogSprite, paintDiveSprite, bladeStreak } from './duel-actors.mjs?v=duelo-10';
+import { DIVE_RIG, STORY_RIG } from './duel-rig.mjs?v=duelo-10';
 import { drawGlow as glowUnsafe, drawTinted } from './fx.mjs?v=blade-1';
 import { computeFrogPose } from './frog-animation.mjs?v=vivo-1';
 import { eclipseGeometry, eclipseShot, clamp, ease, mix, quad, point } from './eclipse-shots.mjs';
-import { silhouette, starLines, COLORS } from './boss-fx.mjs?v=duelo-9';
+import { silhouette, starLines, COLORS } from './boss-fx.mjs?v=duelo-10';
 export { eclipseGeometry, eclipseShot };
 
 function drawGlow(ctx,...args){ctx.save();glowUnsafe(ctx,...args);ctx.restore();}
@@ -296,12 +296,15 @@ function crescent(ctx,x,y,r,tilt,fill){
   ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.restore();
 }
 /** El universo responde: el sol (oro) y la luna (azul) del eclipse lanzan su luz a cada rana. */
-function cosmos(ctx,s,g,frogs,sky,clock,moving){
+// Discos de los dibujos del sol y la luna creciente (tools/montar_ambiente.py), en fracción de medio lado.
+const SUN_DISC=.564, CRESCENT_R=.98;
+function cosmos(ctx,s,g,frogs,sky,clock,moving,sprites){
   const B=STORY_BEATS, t=s.t;
   if(!s.story||!sky||t<B.call||t>B.transform+.35)return;
   const on=ease((t-B.call)/.45)*(1-ease((t-B.transform)/.35));
   const reach=ease((t-8.2)/.5);
-  let moon=null;
+  let moon=null, sun=null;
+  const sunImg=has(sprites?.cosmosSun)?sprites.cosmosSun:null, moonImg=has(sprites?.cosmosMoon)?sprites.cosmosMoon:null;
   ctx.save();ctx.globalCompositeOperation='lighter';
   [['left',-2.62,gold],['right',-.52,pearl]].forEach(([side,a,rgb],i)=>{
     const f=frogs[side];if(!f)return;
@@ -311,10 +314,13 @@ function cosmos(ctx,s,g,frogs,sky,clock,moving){
     const tw=moving?1+.12*Math.sin(clock*9+i*2):1, r=sky.r*.30;
     glowUnsafe(ctx,rgb,bead.x,bead.y,sky.r*(.9+.9*on)*tw,on,.25);
     if(i===0){
-      // Sol: disco de oro con rayos largos.
-      starLines(ctx,bead.x,bead.y,sky.r*1.5*on*tw,8,rgba('255,236,170',.85*on));
+      // Sol: disco de oro con rayos largos (el dibujo pintado, si ha cargado, se pone encima).
       glowUnsafe(ctx,'255,250,220',bead.x,bead.y,r*1.6*tw,on,.7);
-      ellipse(ctx,bead.x,bead.y,r*.8,r*.8,rgba('255,236,160',on));
+      if(sunImg)sun={x:bead.x,y:bead.y,r:r*1.3*(moving?1+.04*Math.sin(clock*3):1)};
+      else{
+        starLines(ctx,bead.x,bead.y,sky.r*1.5*on*tw,8,rgba('255,236,170',.85*on));
+        ellipse(ctx,bead.x,bead.y,r*.8,r*.8,rgba('255,236,160',on));
+      }
     }else{
       // Luna: halo frío; el creciente se pinta encima, opaco, para que se lea aunque brille todo.
       starLines(ctx,bead.x,bead.y,sky.r*.9*on*tw,4,rgba('200,245,255',.55*on));
@@ -330,10 +336,23 @@ function cosmos(ctx,s,g,frogs,sky,clock,moving){
     }
   });
   ctx.restore();
+  if(sun){
+    // El sol pintado gira despacio; su disco ocupa SUN_DISC del medio lado del dibujo.
+    const d=sun.r*2/SUN_DISC;
+    ctx.save();ctx.globalAlpha*=on;ctx.translate(sun.x,sun.y);ctx.rotate(moving?clock*.25:0);
+    ctx.drawImage(sunImg,-d/2,-d/2,d,d);ctx.restore();
+  }
   if(moon){
     ctx.save();ctx.globalAlpha*=on;
-    ellipse(ctx,moon.x,moon.y,moon.r*1.15,moon.r*1.15,'rgba(30,48,88,.55)');
-    crescent(ctx,moon.x,moon.y,moon.r*1.15,-.55,'rgb(236,251,255)');
+    if(moonImg){
+      // La luna pintada, algo mayor que el creciente de código para que se lea como el sol.
+      ellipse(ctx,moon.x,moon.y,moon.r*1.4,moon.r*1.4,'rgba(30,48,88,.5)');
+      const d=moon.r*1.45*2/CRESCENT_R;
+      ctx.translate(moon.x,moon.y);ctx.rotate(-.55);ctx.drawImage(moonImg,-d/2,-d/2,d,d);
+    }else{
+      ellipse(ctx,moon.x,moon.y,moon.r*1.15,moon.r*1.15,'rgba(30,48,88,.55)');
+      crescent(ctx,moon.x,moon.y,moon.r*1.15,-.55,'rgb(236,251,255)');
+    }
     ctx.restore();
   }
 }
@@ -577,7 +596,7 @@ export function drawEclipse(ctx,e,l,sprites,{clock,moving,cache,source,drawOrigi
   const ending=Boolean(director?.finisher);
   ctx.save();
   weightedPad(ctx,l,g,s,cache);
-  if(view)director.drawSky(ctx,view,clock);
+  if(view)director.drawSky(ctx,view,clock,sprites?.cosmosSun);
   if(s.story&&s.t>5.75&&s.t<9.70){
     const dim=ease((s.t-5.75)/.63)*(1-ease((s.t-8.58)/1.12));
     ctx.fillStyle=rgba('5,10,28',dim*.69);ctx.fillRect(-2,-2,l.width+4,l.height+4);
@@ -641,7 +660,7 @@ export function drawEclipse(ctx,e,l,sprites,{clock,moving,cache,source,drawOrigi
   }
   starLanes(ctx,g,l,s,moving,frogs);
   const sky=view&&director.skyDisc?director.skyDisc(view):{x:g.x,y:s.boss.shadowY-s.boss.altitude-s.boss.size*.34,r:Math.min(g.size*.26,s.boss.size*.19)};
-  cosmos(ctx,s,g,frogs,sky,clock,moving);
+  cosmos(ctx,s,g,frogs,sky,clock,moving,sprites);
   // Los dibujos de Solar y Lunar ya miran hacia arriba, a Don Zumbón.
   const anchors=heroes(ctx,s,e,g,sprites,clock,moving,drawOriginal,ending?director.finisher.t:-1);
   spell(ctx,s,e,g,l,moving,anchors,clock);

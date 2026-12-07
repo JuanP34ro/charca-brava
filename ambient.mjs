@@ -2,7 +2,8 @@
  * Charca Brava · escenario vivo.
  * Fondo en caché (una sola imagen por fotograma), color de ambiente por oleada,
  * destellos y reflejo de la luna en el agua, niebla, peces bajo la superficie,
- * luciérnagas, libélulas, algún pez que salta, lluvia y tormenta con relámpagos. Todo es determinista respecto
+ * luciérnagas, libélulas, algún pez que salta, flores de loto que se abren y se cierran,
+ * juncos en primer plano, lluvia y tormenta con relámpagos. Todo es determinista respecto
  * al reloj del juego salvo los relámpagos, que llevan su propio temporizador.
  */
 import { glowSprite, drawGlow } from './fx.mjs?v=blade-1';
@@ -16,6 +17,14 @@ const hash = n => fract(Math.sin(n * 127.1 + 311.7) * 43758.5453);
 const MOON_REFLECTION = { u: 0.655, v0: 0.16, v1: 0.36 };
 const MOON = { u: 0.655, v: 0.042, r: 31 }; // la luna del cuadro (radio en píxeles de la imagen)
 const PAD = { u: 0.5, v: 0.537, ru: 0.189, rv: 0.084 };
+// Flores de loto alrededor del nenúfar (u, v en la imagen; s = tamaño relativo, mayor más cerca).
+const LOTUS_SPOTS = [
+  { u: 0.372, v: 0.418, s: 0.82 }, { u: 0.634, v: 0.392, s: 0.76 },
+  { u: 0.402, v: 0.712, s: 1.08 }, { u: 0.604, v: 0.688, s: 1 }
+];
+const LOTUS_FLOAT = 0.773; // la hoja flota a esta fracción del alto del dibujo (tools/montar_ambiente.py)
+// Juncos en primer plano: base de los tallos en fracción del ancho de cada dibujo.
+const PLANT_BASE = { left: 0.237, right: 0.62 };
 const WATER_BANDS = [
   { u0: 0.12, u1: 0.88, v0: 0.18, v1: 0.42 },
   { u0: 0.30, u1: 0.70, v0: 0.66, v1: 0.92 }
@@ -38,6 +47,35 @@ function mood(phase, wave, enraged) {
   ][clamp(wave, 1, 6) - 1];
 }
 
+/**
+ * Lo abiertas que deben estar las flores de loto: en el menú y al ganar, abiertas; en la primera
+ * oleada, a medias, y desde la segunda, abiertas; con lluvia se cierran a medias y con la tormenta
+ * (la última oleada y Don Zumbón), del todo.
+ */
+export function lotusTarget(phase, wave, m = mood(phase, wave, false), won = false) {
+  if (won || phase === 'menu') return 1;
+  if (m.storm) return 0;
+  const byWave = phase === 'waves' ? (wave <= 1 ? 0.5 : 1) : 0.5;
+  return m.rain > 0 ? Math.min(0.5, byWave) : byWave;
+}
+
+// Las plantas del primer plano, un poco oscurecidas para que pertenezcan a la noche del cuadro.
+const nightCache = new WeakMap();
+function nightVersion(img) {
+  let c = nightCache.get(img);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'source-atop';
+  const shade = g.createLinearGradient(0, 0, 0, c.height);
+  shade.addColorStop(0, 'rgba(4,20,30,.18)'); shade.addColorStop(1, 'rgba(2,12,20,.5)');
+  g.fillStyle = shade; g.fillRect(0, 0, c.width, c.height);
+  nightCache.set(img, c);
+  return c;
+}
+
 export class Ambient {
   constructor() {
     this.cache = null; this.cacheKey = '';
@@ -45,6 +83,8 @@ export class Ambient {
     this.width = 1; this.height = 1;
     this.lightning = 0; this.nextBolt = 3; this.bolt = null;
     this.mood = mood('menu', 1, false);
+    // Lo abierta que está cada flor de loto (0 capullo, 0,5 a medias, 1 abierta) y hacia dónde va.
+    this.bloom = LOTUS_SPOTS.map(() => 1); this.bloomTarget = 1;
   }
 
   /** Recalcula la imagen de fondo solo si cambian tamaño, densidad o la carga del dibujo. */
@@ -98,8 +138,14 @@ export class Ambient {
   }
 
   /** Devuelve 'thunder' cuando cae un relámpago, para que suene el trueno. */
-  update(dt, { phase, wave, enraged }) {
+  update(dt, { phase, wave, enraged, won = false }) {
     this.mood = mood(phase, wave, enraged);
+    this.bloomTarget = lotusTarget(phase, wave, this.mood, won);
+    // Cada flor va a su ritmo, para que no se abran todas a la vez.
+    this.bloom = this.bloom.map((b, i) => {
+      const step = dt * (0.35 + 0.12 * i);
+      return b < this.bloomTarget ? Math.min(this.bloomTarget, b + step) : Math.max(this.bloomTarget, b - step * 1.6);
+    });
     this.lightning = Math.max(0, this.lightning - dt * 2.4);
     if (!this.mood.storm) { this.nextBolt = Math.max(this.nextBolt, 2.5); return null; }
     this.nextBolt -= dt;
@@ -128,13 +174,14 @@ export class Ambient {
   }
 
   /** Capa de fondo: imagen, tinte, luna, destellos, niebla y peces. */
-  drawBase(ctx, { clock, phase, calm = false }) {
+  drawBase(ctx, { clock, phase, calm = false, lotus = null }) {
     const { width, height } = this;
     if (this.cache) ctx.drawImage(this.cache, 0, 0, width, height);
     const m = this.mood;
     if (m.tint) { ctx.fillStyle = `rgba(${m.tint},${m.tintAlpha})`; ctx.fillRect(0, 0, width, height); }
     ctx.save();
     this.drawFish(ctx, clock);
+    if (lotus) this.drawLotus(ctx, clock, lotus, calm);
     if (!calm && (phase === 'menu' || phase === 'waves')) this.drawJumpingFish(ctx, clock, phase);
     ctx.globalCompositeOperation = 'lighter';
     this.drawMoonShimmer(ctx, clock, m);
@@ -220,6 +267,64 @@ export class Ambient {
       }
     }
     ctx.globalAlpha = 1;
+  }
+
+  /**
+   * Flores de loto flotando alrededor del nenúfar. Se pasa de capullo a medio abierta y a abierta
+   * fundiendo los tres dibujos, que tienen la hoja en el mismo sitio. Las abiertas brillan un poco.
+   */
+  drawLotus(ctx, clock, { closed, half, open, alpha = 1 }, calm = false) {
+    const ok = img => img?.naturalWidth > 0;
+    if (!ok(closed) || !ok(half) || !ok(open) || alpha <= 0.01) return;
+    const aspect = closed.naturalHeight / closed.naturalWidth;
+    LOTUS_SPOTS.forEach((spot, i) => {
+      const p = this.toScreen(spot.u, spot.v);
+      if (p.x < -60 || p.x > this.width + 60) return;
+      const w = 64 * this.cover.scale * spot.s, h = w * aspect;
+      const y = p.y + (calm ? 0 : Math.sin(clock * 1.2 + i * 1.7) * 1.2 * spot.s);
+      const o = this.bloom[i];
+      const [under, over, k] = o <= 0.5 ? [closed, half, o / 0.5] : [half, open, (o - 0.5) / 0.5];
+      const x0 = p.x - w / 2, y0 = y - h * LOTUS_FLOAT;
+      if (k < 0.98) { ctx.globalAlpha = alpha; ctx.drawImage(under, x0, y0, w, h); }
+      if (k > 0.02) { ctx.globalAlpha = k * alpha; ctx.drawImage(over, x0, y0, w, h); }
+      if (o > 0.6) {
+        const glow = alpha * (o - 0.6) / 0.4 * (calm ? 0.8 : 0.75 + 0.25 * Math.sin(clock * 2 + i));
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        drawGlow(ctx, '255,214,120', p.x, y0 + h * 0.42, w * 0.5, glow * 0.45, 0.2);
+        ctx.restore();
+      }
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  /**
+   * Juncos y hojas en primer plano, en las dos esquinas de abajo, meciéndose desde la base (más con
+   * lluvia y tormenta). Van detrás de los botones. `zoom` es el de la cámara: al zambullirse, el
+   * primer plano se abre más deprisa que el fondo.
+   */
+  drawForeground(ctx, clock, { left, right }, { calm = false, zoom = 1 } = {}) {
+    const ok = img => img?.naturalWidth > 0;
+    const { width, height } = this, m = this.mood;
+    const wind = m.storm ? 2.4 : m.rain ? 1.6 : 1;
+    ctx.save();
+    if (zoom > 1.001) {
+      const z = 1 + (zoom - 1) * 1.8;
+      ctx.translate(width / 2, height); ctx.scale(z, z); ctx.translate(-width / 2, -height);
+    }
+    for (const [side, img] of [['left', left], ['right', right]]) {
+      if (!ok(img)) continue;
+      const h = Math.min(height * 0.34, width * 0.78, 330), w = h * img.naturalWidth / img.naturalHeight;
+      const base = PLANT_BASE[side] * w;
+      const bx = side === 'left' ? Math.max(6, width * 0.03) : width - Math.max(6, width * 0.03);
+      const phase = side === 'left' ? 0 : 2.1;
+      const sway = calm ? 0 : (Math.sin(clock * 0.9 + phase) * 0.035 + Math.sin(clock * 2.3 + phase * 1.7) * 0.012) * wind;
+      ctx.save();
+      ctx.translate(bx, height + 2);
+      ctx.transform(1, 0, sway, 1, 0, 0); // se dobla desde la base: arriba se mueve más
+      ctx.drawImage(nightVersion(img), -base, -h, w, h);
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   /**

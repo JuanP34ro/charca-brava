@@ -18,6 +18,7 @@ const usable = img => img?.naturalWidth > 0;
 /** Vuelo de Don Zumbón: cada `period` segundos cruza durante `duration`. */
 export const FLYBY = Object.freeze({ period: 14, duration: 3.8, offset: 3 });
 const HOVER = [.3, .56]; // tramo del vuelo en que se queda delante de la luna
+const MOON_DISC = .856;    // radio del disco en menu-moon.webp, en fracción de medio lado (tools/montar_ambiente.py)
 /** Brillo de las espadas: Solar y Lunar por turnos, en reposo entre sus saltitos del menú. */
 export const GLEAM = Object.freeze({ period: 9.6, duration: .62, at: Object.freeze({ left: 1.75, right: 4.15 }) });
 /** Zambullida al pulsar JUGAR: salto, chapuzón (`splash`) y llegada a la charca (`time`). */
@@ -103,7 +104,7 @@ function nightCloud() {
  * cuadro de fondo, que en vertical asoma en una esquina: una nube oscura la tapa para que no
  * se vean dos lunas.
  */
-export function drawMenuSky(ctx, { moon, hide, clock = 0, moving = true, beetle, width = 390, dpr = 1 } = {}) {
+export function drawMenuSky(ctx, { moon, hide, clock = 0, moving = true, beetle, moonImg, width = 390, dpr = 1 } = {}) {
   if (!moon) return;
   if (hide && hide.r > 0 && Math.hypot(hide.x - moon.x, hide.y - moon.y) > moon.r + hide.r) {
     const d = hide.r * 6;
@@ -112,14 +113,19 @@ export function drawMenuSky(ctx, { moon, hide, clock = 0, moving = true, beetle,
   const breathe = moving ? Math.sin(clock * .8) * .05 : 0;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = .55 + breathe;
+  const painted = usable(moonImg);
+  ctx.globalAlpha = (painted ? .38 : .55) + breathe;
   const halo = moon.r * 5;
   ctx.drawImage(glowSprite('255,214,150', .12), moon.x - halo / 2, moon.y - halo / 2, halo, halo);
   ctx.restore();
-  const disc = moonSprite(moon.r, dpr), d = disc.width / dpr;
-  ctx.save();
-  ctx.drawImage(disc, moon.x - d / 2, moon.y - d / 2, d, d);
-  ctx.restore();
+  if (painted) {
+    // Luna pintada (menu-moon.webp): el disco ocupa el 85,6 % del medio lado; el resto es su halo.
+    const d = moon.r * 2 / MOON_DISC;
+    ctx.drawImage(moonImg, moon.x - d / 2, moon.y - d / 2, d, d);
+  } else {
+    const disc = moonSprite(moon.r, dpr), d = disc.width / dpr;
+    ctx.drawImage(disc, moon.x - d / 2, moon.y - d / 2, d, d);
+  }
   const p = moving ? flybyProgress(clock) : null;
   if (p === null || !usable(beetle)) return;
   // Entra por la derecha, se queda un instante delante de la luna mirando a la charca y se va

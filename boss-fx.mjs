@@ -11,7 +11,7 @@
  * texturas precalculadas y mezcla aditiva, y las siluetas se calculan una vez.
  */
 import { glowSprite } from './fx.mjs?v=blade-1';
-import { crossPlan, forecastSolar } from './duel-actors.mjs?v=duelo-9';
+import { crossPlan, forecastSolar } from './duel-actors.mjs?v=duelo-10';
 /** Número fijo entre 0 y 1 para cada semilla: los destellos cambian de sitio sin parpadear al azar. */
 const hash = k => { const n = Math.sin(k * 12.9898) * 43758.5453; return n - Math.floor(n); };
 
@@ -510,7 +510,7 @@ export class BossDirector {
   }
 
   /** El eclipse del cielo, detrás del jefe: disco negro, corona, rayos y su reflejo en el agua. */
-  drawSky(ctx, v, clock) {
+  drawSky(ctx, v, clock, sunImg = null) {
     const { e, s, g, layout } = v;
     const sky = this.skyDisc(v);
     if (!sky) return;
@@ -570,11 +570,17 @@ export class BossDirector {
     ctx.fillStyle = disc;
     ctx.beginPath(); ctx.arc(x + shift, y, r, 0, TAU); ctx.fill();
     if (sunrise > 0) {
-      // El sol vuelve: disco cálido que asoma por detrás de la luna.
-      const sun = ctx.createRadialGradient(x, y, 0, x, y, r * 1.05);
-      sun.addColorStop(0, 'rgba(255,253,240,1)'); sun.addColorStop(0.75, 'rgba(255,226,150,1)'); sun.addColorStop(1, 'rgba(255,190,110,0)');
-      ctx.globalAlpha = sunrise * 0.95; ctx.fillStyle = sun;
-      ctx.beginPath(); ctx.arc(x, y, r * 1.05, 0, TAU); ctx.fill();
+      // El sol vuelve: asoma por detrás de la luna (el dibujo pintado, o un disco cálido si no cargó).
+      if (sunImg?.naturalWidth > 0) {
+        const d = r * 0.8 * 2 / 0.564; // disco algo menor que el eclipse; ocupa el 56,4 % del medio lado de cosmos-sun.webp
+        ctx.save(); ctx.globalAlpha = sunrise; ctx.translate(x, y); ctx.rotate(this.motion ? clock * 0.12 : 0);
+        ctx.drawImage(sunImg, -d / 2, -d / 2, d, d); ctx.restore();
+      } else {
+        const sun = ctx.createRadialGradient(x, y, 0, x, y, r * 1.05);
+        sun.addColorStop(0, 'rgba(255,253,240,1)'); sun.addColorStop(0.75, 'rgba(255,226,150,1)'); sun.addColorStop(1, 'rgba(255,190,110,0)');
+        ctx.globalAlpha = sunrise * 0.95; ctx.fillStyle = sun;
+        ctx.beginPath(); ctx.arc(x, y, r * 1.05, 0, TAU); ctx.fill();
+      }
       ctx.globalAlpha = vis * (1 - sunrise);
       ctx.fillStyle = disc; ctx.beginPath(); ctx.arc(x + shift, y, r, 0, TAU); ctx.fill();
     }

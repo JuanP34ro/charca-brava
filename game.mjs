@@ -1,14 +1,14 @@
-import { drawEclipse, eclipseGeometry, eclipseShot } from './eclipse-scene.mjs?v=duelo-9';
-import { BossDirector } from './boss-fx.mjs?v=duelo-9';
-import { DuelDirector } from './duel-fx.mjs?v=duelo-9';
-import { drawVictoryCard } from './victory-card.mjs?v=duelo-9';
+import { drawEclipse, eclipseGeometry, eclipseShot } from './eclipse-scene.mjs?v=duelo-10';
+import { BossDirector } from './boss-fx.mjs?v=duelo-10';
+import { DuelDirector } from './duel-fx.mjs?v=duelo-10';
+import { drawVictoryCard } from './victory-card.mjs?v=duelo-10';
 import { GameModel, DIFFICULTIES, POWER_NAMES, WAVE_SECONDS, ROUND_SECONDS, UPGRADES } from './core.mjs?v=duelo-2';
 import { drawFrogTeam, drawWaveBladeTrail, waveSword, frogSword, computeFrogPose, ATTACK_DURATION, HURT_DURATION, SUPER_DURATION, POWER_DURATION, CHEER_DURATION } from './frog-animation.mjs?v=vivo-1';
 import { enemyScreenPosition, drawCombatEnemy, bossScreenPosition, drawBoss, drawArenaAccents } from './combat-visuals.mjs?v=duelo-3';
 import { icon, PERK_ICONS, MEDALS, readProfile, recordRun } from './profile.mjs';
 import { Effects, drawGlow } from './fx.mjs?v=blade-1';
-import { Ambient } from './ambient.mjs?v=vivo-1';
-import { DIVE, menuMoon, drawMenuSky, gleamProgress, drawSwordGleam, diveZoom, drawDiveWater, drawDiveVeil } from './menu-scene.mjs?v=vivo-1';
+import { Ambient } from './ambient.mjs?v=vivo-2';
+import { DIVE, menuMoon, drawMenuSky, gleamProgress, drawSwordGleam, diveZoom, drawDiveWater, drawDiveVeil } from './menu-scene.mjs?v=vivo-2';
 import { Music } from './music.mjs?v=audio-trial-1';
 import { PhoneAudio, prefersPhoneMedia, setPlaybackSession } from './phone-audio.mjs';
 
@@ -70,7 +70,9 @@ function held(side) {
 }
 const sprites = {};
 let currentFinaleLine='';
-const SPRITE_FILES = { guard: 'frogs-guard.png', actions: 'frog-actions-v2.png', pond: 'pond.webp', enemies: 'enemies-v3.png', royal:'royal-beetle.webp', eclipseBoss:'eclipse-beetle.webp', solar:'solar.webp', lunar:'lunar.webp', crown:'eclipse-crown.webp', divingBoss:'diving-beetle.webp', solarSet:'solar-poses-up.webp?v=poses-6', lunarSet:'lunar-poses-up.webp?v=poses-6', fallen:'frog-fallen.webp', kneel:'frog-kneel.webp', ascend:'frog-ascend.webp' };
+const SPRITE_FILES = { guard: 'frogs-guard.png', actions: 'frog-actions-v2.png', pond: 'pond.webp', enemies: 'enemies-v3.png', royal:'royal-beetle.webp', eclipseBoss:'eclipse-beetle.webp', solar:'solar.webp', lunar:'lunar.webp', crown:'eclipse-crown.webp', divingBoss:'diving-beetle.webp', solarSet:'solar-poses-up.webp?v=poses-6', lunarSet:'lunar-poses-up.webp?v=poses-6', fallen:'frog-fallen.webp', kneel:'frog-kneel.webp', ascend:'frog-ascend.webp',
+  menuMoon:'menu-moon.webp?v=amb-1', cosmosSun:'cosmos-sun.webp?v=amb-1', cosmosMoon:'cosmos-moon.webp?v=amb-1', frontLeft:'front-left.webp?v=amb-1', frontRight:'front-right.webp?v=amb-1',
+  lotusClosed:'lotus-closed.webp?v=amb-1', lotusHalf:'lotus-half.webp?v=amb-1', lotusOpen:'lotus-open.webp?v=amb-1' };
 const LOADING_LINES = ['Afilando espadas…', 'Llenando la charca…', 'Despertando a las ranas…', 'Molestando a Don Zumbón…'];
 let spritesDone = 0;
 function spriteSettled() {
@@ -1125,8 +1127,12 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function drawBackground() {
-  ambient.drawBase(ctx, { clock, phase: game.state === 'menu' ? 'menu' : game.stage, calm: !moving() });
-  if (game.state === 'menu') drawMenuSky(ctx, { moon: menuMoon(titleBox()), hide: ambient.paintedMoon(), clock, moving: moving(), beetle: sprites.royal, width, dpr });
+  // Las flores de loto: en el menú, las oleadas y el primer duelo; en el Eclipse solo al amanecer.
+  const fin = game.eclipse && game.state !== 'won' ? director.finisher : null;
+  const lotus = !game.eclipse || dawnBloom() ? { closed: sprites.lotusClosed, half: sprites.lotusHalf, open: sprites.lotusOpen,
+    alpha: fin ? Math.min(1, Math.max(0, (fin.t - 1.3) / 1.2)) : 1 } : null;
+  ambient.drawBase(ctx, { clock, phase: game.state === 'menu' ? 'menu' : game.stage, calm: !moving(), lotus });
+  if (game.state === 'menu') drawMenuSky(ctx, { moon: menuMoon(titleBox()), hide: ambient.paintedMoon(), clock, moving: moving(), beetle: sprites.royal, moonImg: sprites.menuMoon, width, dpr });
   ambient.drawFireflies(ctx, clock, Boolean(game.boss?.enraged && game.boss.hp > 0));
   if (!game.eclipse) ambient.drawDragonflies(ctx, clock, game.state === 'menu' ? 'menu' : game.stage, !moving());
 }
@@ -1141,6 +1147,9 @@ function diveLayout(t, layout) {
   const size = left.drawSize / .78, to = { x: (left.baseX + right.baseX) / 2, y: left.baseY - size * .28, size };
   return { ...from, x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k, size: from.size + (to.size - from.size) * k };
 }
+
+/** Tras vencer a Don Zumbón amanece y las flores de loto se abren. */
+function dawnBloom() { return game.state === 'won' || Boolean(game.eclipse && director.finisher); }
 
 /** Caja del título del menú sin su vaivén (para colocar la luna detrás). Se mide poco. */
 let titleCache = { key: '', at: -9, box: null };
@@ -1367,7 +1376,7 @@ function frame(timestamp) {
     ageEffects(dt, frozen);
     const e=game.eclipse;
     const weatherPhase=e?.phase==='story' ? (['reveal','wave'].includes(e.shown)?'eclipse-storm':'eclipse-calm') : game.stage;
-    const weather = ambient.update(dt, { phase: game.state === 'menu' ? 'menu' : weatherPhase, wave: game.wave, enraged: Boolean(game.boss?.enraged) });
+    const weather = ambient.update(dt, { phase: game.state === 'menu' ? 'menu' : weatherPhase, wave: game.wave, enraged: Boolean(game.boss?.enraged), won: dawnBloom() });
     if (!game.eclipse && weather === 'thunder') { sound('thunder'); if (moving()) shake = Math.max(shake, 2); }
   }
   if (frozen) hitStop = Math.max(0, hitStop - dt);
@@ -1470,6 +1479,9 @@ function frame(timestamp) {
   fx.draw(ctx, layout);
   ctx.restore();
   ctx.restore();
+  // Juncos y hojas en primer plano (por detrás de los botones), salvo en el Eclipse.
+  if (!game.eclipse && (game.state === 'menu' || game.stage === 'waves' || game.stage === 'boss'))
+    ambient.drawForeground(ctx, clock, { left: sprites.frontLeft, right: sprites.frontRight }, { calm: !moving(), zoom: diveT >= 0 ? diveZoom(diveT) : 1 });
   ambient.drawWeather(ctx, clock, !moving());
   if (game.eclipse) director.drawGrade(ctx, width, height);
   else duel.drawGrade(ctx, width, height);

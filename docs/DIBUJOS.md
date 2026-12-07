@@ -1,6 +1,6 @@
 # Dibujos nuevos para el Eclipse: lista y prompts
 
-**Estado:** ya están en el juego los 4 dibujos imprescindibles (11 imágenes) y la segunda tanda (golpeadas y victoria, 4 imágenes). Faltan la tercera tanda (Don Zumbón golpeado y derrotado, 2 imágenes), la cuarta (escenario: sol y luna, plantas en primer plano y flores de loto) y el opcional 5.
+**Estado:** ya están en el juego los 4 dibujos imprescindibles (11 imágenes) y la segunda tanda (golpeadas y victoria, 4 imágenes). La cuarta tanda (escenario: sol y luna, plantas en primer plano y flores de loto, 8 imágenes) también está en el juego. Faltan la tercera tanda (Don Zumbón golpeado y derrotado, 2 imágenes) y el opcional 5.
 
 Para volver a montarlos, por ejemplo si cambias una pose, ejecuta `python3 tools/montar_poses.py CARPETA_CON_LOS_PNG [OTRA_CARPETA…]`. Crea:
 
@@ -152,7 +152,7 @@ El 6 (el sol y la luna) ha pasado a la cuarta tanda, más abajo.
 
 ## Cuarta tanda: el escenario
 
-Ahora el menú tiene una luna detrás del título (la cruza la silueta de Don Zumbón), el Eclipse pinta el sol y la luna con formas sencillas y la charca no tiene nada en primer plano. Con estos dibujos el escenario se vería pintado a mano, como el fondo.
+**Ya está en el juego.** Para volver a prepararlos, por ejemplo si cambias uno, ejecuta `python3 tools/montar_ambiente.py CARPETA_CON_LOS_8_DIBUJOS`: recorta el margen, los reduce al tamaño que hace falta en un iPhone y escribe los `.webp` en `assets/`. Imprime las medidas que usa el código (radio del disco del sol y la luna, punto donde flota la hoja del loto y base de los tallos); si cambian, cópialas en `ambient.mjs`, `menu-scene.mjs`, `eclipse-scene.mjs` y `boss-fx.mjs`. Sube también la versión `?v=amb-…` de estos dibujos en `game.mjs` y `sw.js`.
 
 - **Referencia:** adjunta `assets/pond.webp` (el fondo de la charca) y pega el **estilo del escenario** delante de cada prompt (no el estilo común, que es para personajes).
 - **Una pieza por imagen**, fondo transparente o verde croma `#00ff00` liso, sin texto ni marco.
@@ -226,9 +226,9 @@ The same pink lotus flower on the same small lily leaf, same size, same camera a
 - **9 y 10, victoria:** con el estallido de Don Zumbón alzan las armas y dan un saltito; la corona vuela hacia ellas y cae entre las dos.
 - **11, Don Zumbón golpeado** (pendiente): sustituirá a su dibujo durante un instante cada vez que le devolváis la onda o frenéis el picado, con el destello de siempre.
 - **12, Don Zumbón derrotado** (pendiente): en el golpe final, desde que estalla en luz hasta que cae al agua, mientras la corona vuela hacia ellas.
-- **6, el sol y la luna** (pendiente): el sol y la luna creciente sustituirán a los discos pintados por código en la historia del Eclipse y en el amanecer; la luna llena, a la que el menú dibuja detrás del título. Don Zumbón seguirá cruzándola como silueta.
-- **7, juncos y hojas** (pendiente): en las esquinas de abajo durante las oleadas y en el menú, meciéndose con el viento; con la tormenta se agitan más.
-- **8, flores de loto** (pendiente): unas pocas alrededor del nenúfar. Se abren un poco más con cada oleada superada y se cierran con la lluvia y la tormenta del jefe; en la victoria, todas abiertas.
+- **6, el sol y la luna:** en la historia del Eclipse, el sol y la luna creciente salen del eclipse y lanzan su luz a cada rana; el sol gira despacio. Al amanecer, tras vencer, el sol pintado asoma por detrás de la luna. La luna llena está detrás del título del menú y Don Zumbón la cruza como silueta. Si un dibujo no carga, el juego usa los discos de antes, pintados por código.
+- **7, juncos y hojas:** en las esquinas de abajo, en el menú, las oleadas y el primer duelo, por detrás de los botones. Se doblan desde la base con el viento, más con lluvia y tormenta, y están un poco oscurecidos para encajar en la noche. Al pulsar JUGAR se abren más deprisa que el fondo. En el Eclipse no salen.
+- **8, flores de loto:** cuatro alrededor del nenúfar. En el menú, abiertas; en la primera oleada, a medias, y desde la segunda, abiertas. Con la lluvia se cierran a medias y con la tormenta (la última oleada y Don Zumbón), del todo. Al amanecer, tras vencer, aparecen y se abren. Cada una va a su ritmo. Lo comprueba `tests/ambiente.test.mjs`.
 - **3 y 4, la historia:**
   1. Las ranas quedan tumbadas, con la cabeza hacia fuera.
   2. Cuando salen el sol y la luna, se arrodillan de cara a su compañera.

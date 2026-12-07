@@ -21,8 +21,11 @@ Solo presentación: las reglas, los tiempos y dónde golpean las espadas no camb
 - **Ranas expresivas en las oleadas**: se inclinan hacia el bicho que llega por su lado y se tensan cuando está a tiro; con cada racha de 10 saltan de alegría (Lunar un instante después) y, si las pican, se tambalean un poco. Lo comprueba `tests/ranas-vivas.test.mjs`.
 - **Menú vivo** (`menu-scene.mjs`): una luna detrás del título que, de vez en cuando, cruza la silueta de Don Zumbón (se para un momento delante, con los ojos encendidos, y se va). Un brillo recorre la espada de Solar y luego la de Lunar. Al pulsar JUGAR, las ranas saltan, la cámara se zambulle en la charca con un chapuzón y caen en el nenúfar. La partida empieza en el mismo instante que antes y el sonido se activa con el mismo toque. Lo comprueba `tests/menu-vivo.test.mjs`.
 - **Más vida en la charca** (`ambient.mjs`): libélulas que cruzan a tirones por el fondo (pequeñas y de color agua, para no confundirlas con los bichos; con lluvia no salen) y, de vez en cuando, un pez que salta con su salpicadura. En el menú salta a los lados, lejos de los textos.
-- Con «Reducir movimiento» la luna queda quieta y no hay vuelo, brillos, saltos de pez, libélulas ni zambullida.
-- **Dibujos pendientes**: los prompts del sol y la luna, de los juncos y hojas en primer plano y de las flores de loto están en `docs/DIBUJOS.md` (cuarta tanda).
+- Con «Reducir movimiento» la luna queda quieta, los juncos no se mecen y no hay vuelo, brillos, saltos de pez, libélulas ni zambullida.
+- **Escenario pintado** (cuarta tanda de `docs/DIBUJOS.md`, preparada con `tools/montar_ambiente.py`):
+  - La luna llena del menú, y el sol y la luna creciente de la historia del Eclipse y del amanecer, son dibujos pintados.
+  - Juncos y hojas en primer plano en las esquinas de abajo, por detrás de los botones, que se mecen con el viento.
+  - Flores de loto alrededor del nenúfar: se abren con las oleadas, se cierran con la lluvia y la tormenta, y vuelven a abrirse al amanecer tras vencer. Lo comprueba `tests/ambiente.test.mjs`.
 
 ## Novedades: Don Zumbón épico
 
@@ -38,7 +41,7 @@ Solo presentación: las reglas, los tiempos y las pruebas del duelo no cambian.
 - **Colocación en Safari (iPhone):** Safari deja unos 660-750 px de alto, así que el duelo usa allí el HUD compacto. Don Zumbón queda siempre entero en pantalla y por debajo de su panel, y salta en arco sobre la espada en vez de quedarse encima de la rana. En el Eclipse, el zoom nunca recorta las alas.
 - **Las ranas atacan a Don Zumbón:** en el Eclipse, Solar y Lunar ya no se lanzan estocadas de lado la una a la otra. Sus dibujos (`solar-poses-up.webp` y `lunar-poses-up.webp`: guardia, preparación, estocada, recuperación, golpeada y victoria) miran y apuntan hacia arriba, a Don Zumbón; en «¡Espadas cruzadas!» las dos estocadas suben y se cruzan por encima de sus cabezas. La esfera de energía baja hasta ese cruce y sale devuelta hacia el jefe. El primer espadazo lanza su hilo de luz hacia la esfera, y Solar recibe el picado con la espada hacia arriba. Lo comprueba `tests/apuntan-al-jefe.test.mjs`.
 - **La historia de la transformación:** tras «¡VICTORIA!», la corona sigue brillando y Don Zumbón renace en Forma Eclipse. Las ranas se asustan y la onda del eclipse las derriba: quedan tumbadas de espaldas y a oscuras, y Don Zumbón se funde en la noche («TODO PARECE PERDIDO…»). Entonces el sol y la luna salen del eclipse («PERO EL UNIVERSO NO LAS ABANDONA»): las ranas se ponen de rodillas, apoyadas en la espada, y miran la luz. El sol y la luna lanzan un rayo a cada una, la luz las eleva, teñidas de oro y de azul, y se transforman en Solar y Lunar. Cada momento tiene su dibujo (`frog-fallen.webp`, `frog-kneel.webp` y `frog-ascend.webp`). Los rótulos se encogen para caber en pantallas estrechas. Lo comprueba `tests/historia-eclipse.test.mjs`. Los dibujos, sus prompts y cómo se montan están en `docs/DIBUJOS.md` (`python3 tools/montar_poses.py CARPETA`).
-- Los módulos que cambian llevan versión en todos los `import` (`?v=duelo-9` los del duelo, `?v=vivo-1` el menú, el escenario y las ranas), la hoja de estilos (`?v=duelo-5`) y las tiras de poses (`?v=poses-6`) también, para que Safari no mezcle archivos viejos y nuevos tras una actualización.
+- Los módulos que cambian llevan versión en todos los `import` (`?v=duelo-10` los del duelo, `?v=vivo-…` el menú, el escenario y las ranas; los dibujos del escenario, `?v=amb-1`), la hoja de estilos (`?v=duelo-5`) y las tiras de poses (`?v=poses-6`) también, para que Safari no mezcle archivos viejos y nuevos tras una actualización.
 - **Rendimiento en iPhone**: sin `shadowBlur` ni filtros. Las siluetas y contornos se calculan una sola vez a baja resolución, y la viñeta de los duelos es una capa CSS que compone la GPU.
 
 ## Novedades (versión 6): espectáculo
@@ -116,7 +119,7 @@ Sigue siendo un juego web: el acceso no lo convierte en una aplicación nativa. 
 - `frog-animation.mjs` y `combat-visuals.mjs`: animaciones y dibujo de personajes.
 - `duel-fx.mjs` y `boss-fx.mjs`: dirección visual del primer duelo y del Eclipse (cámara, poses, luces y partículas).
 - `fx.mjs`: efectos (partículas, tajos, impactos, ondas, textos flotantes y destellos).
-- `ambient.mjs`: escenario vivo (agua, luna, niebla, peces que nadan y saltan, luciérnagas, libélulas, lluvia y tormenta).
+- `ambient.mjs`: escenario vivo (agua, luna, niebla, peces que nadan y saltan, luciérnagas, libélulas, flores de loto, juncos en primer plano, lluvia y tormenta).
 - `menu-scene.mjs`: menú vivo (luna, vuelo de Don Zumbón, brillo de las espadas y zambullida al pulsar JUGAR).
 - `victory-card.mjs`: escena de Solar y Lunar en la tarjeta de victoria del Eclipse.
 - `music.mjs`: música generada en tiempo real con Web Audio.
@@ -126,4 +129,5 @@ Sigue siendo un juego web: el acceso no lo convierte en una aplicación nativa. 
 - `manifest.webmanifest`: nombre, icono y configuración del acceso web.
 - `assets/`: imágenes del juego; `assets/icons/` contiene los iconos.
 - `tools/make_icons.py`: genera los iconos a partir de `pond.webp` y `frogs-clang.png`.
+- `tools/montar_poses.py` y `tools/montar_ambiente.py`: preparan los dibujos de las poses y del escenario (ver `docs/DIBUJOS.md`).
 - `.nojekyll` y `.gitignore`: configuración básica del repositorio.
