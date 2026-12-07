@@ -124,7 +124,8 @@ Ahora, cuando aciertas, Don Zumbón solo destella y retrocede; en el golpe final
 - **Referencia:** adjunta `assets/eclipse-beetle.webp` (la Forma Eclipse) y pega el **estilo común** delante.
 - **De frente, con la misma cámara y el mismo encuadre que la referencia:** el escarabajo entero, con las alas abiertas a los lados.
 - **Las alas, separadas del cuerpo**, sin taparlo, como en la referencia. Así puedo recortarlas y seguir moviéndolas. Si salen pegadas al cuerpo, uso el dibujo entero y en esos momentos las alas no aletean.
-- Nombres de archivo: `zumbon-golpeado.png` y `zumbon-derrotado.png`.
+- **En horizontal (1536×1024)**: Don Zumbón es más ancho que alto, y así caben las alas sin cortarse.
+- Nombres de archivo: `zumbon-golpeado.png`, `zumbon-derrotado.png` y, si haces el opcional 5, `zumbon-renace.png`.
 
 ### 11. Don Zumbón recibe el golpe
 
@@ -219,13 +220,14 @@ The same pink lotus flower on the same small lily leaf, same size, same camera a
 
 **Las tres, iguales salvo los pétalos:** misma flor, mismo tamaño y misma posición dentro de la imagen, para poder pasar de una a otra sin que salte.
 
-## Cómo se usan en el juego## Cómo se usan en el juego
+## Cómo se usan en el juego
 
 - **Tiras 1 y 2:** ya no hace falta inclinar la cabeza por código. Solo se añade un pequeño giro en la estocada y en la recuperación.
 - **7 y 8, golpeadas:** cuando fallas, en cuanto las alcanza la onda (o cae el cuerno del picado) retroceden hacia fuera con esta pose; al final vuelven a la guardia con la recuperación.
 - **9 y 10, victoria:** con el estallido de Don Zumbón alzan las armas y dan un saltito; la corona vuela hacia ellas y cae entre las dos.
 - **11, Don Zumbón golpeado** (pendiente): sustituirá a su dibujo durante un instante cada vez que le devolváis la onda o frenéis el picado, con el destello de siempre.
 - **12, Don Zumbón derrotado** (pendiente): en el golpe final, desde que estalla en luz hasta que cae al agua, mientras la corona vuela hacia ellas.
+- **5, Don Zumbón renace** (opcional): en la historia, cuando aparece «DON ZUMBÓN RENACE MÁS FUERTE · FORMA ECLIPSE», se alzaría rugiendo un instante antes de quedarse en su postura de siempre.
 - **6, el sol y la luna:** en la historia del Eclipse, el sol y la luna creciente salen del eclipse y lanzan su luz a cada rana; el sol gira despacio. Al amanecer, tras vencer, el sol pintado asoma por detrás de la luna. La luna llena está detrás del título del menú y Don Zumbón la cruza como silueta. Si un dibujo no carga, el juego usa los discos de antes, pintados por código.
 - **7, juncos y hojas:** en las esquinas de abajo, en el menú, las oleadas y el primer duelo, por detrás de los botones. Se doblan desde la base con el viento, más con lluvia y tormenta, y están un poco oscurecidos para encajar en la noche. Al pulsar JUGAR se abren más deprisa que el fondo. En el Eclipse no salen.
 - **8, flores de loto:** cuatro alrededor del nenúfar. En el menú, abiertas; en la primera oleada, a medias, y desde la segunda, abiertas. Con la lluvia se cierran a medias y con la tormenta (la última oleada y Don Zumbón), del todo. Al amanecer, tras vencer, aparecen y se abren. Cada una va a su ritmo. Lo comprueba `tests/ambiente.test.mjs`.
