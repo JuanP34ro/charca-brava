@@ -85,6 +85,36 @@ El juego tiñe esta imagen de oro (Solar) o de azul (Lunar), así que basta con 
 A cute cartoon green frog with a cream belly and big eyes, exactly like the attached reference. Floating in the air, rising upward, arms open wide, legs relaxed hanging down, head tilted up toward the sky, eyes closed with a peaceful, hopeful smile. The sword floats beside its hand. Front three-quarter view.
 ```
 
+## Segunda tanda: el fallo y la victoria
+
+Ahora mismo, cuando fallas, Solar y Lunar solo se echan un poco hacia atrás. En el final reciben la corona quietas, en guardia. Con estas 4 poses se entendería de un vistazo que les han dado y que han ganado.
+
+Igual que antes: pega el **estilo común** delante, una pose por imagen, fondo transparente y mirando a la derecha. Nombres de archivo: `solar-05-golpeada.png`, `solar-06-victoria.png`, `lunar-05-golpeada.png` y `lunar-06-victoria.png`.
+
+### 7. Solar recibe el golpe
+
+```
+Solar, a stocky olive-green toad warrior with golden armor, an orange cape with gold leaf patterns, a brown headband with green tails, a sun medallion on the chest and a broad golden leaf-shaped sword. Three-quarter view facing right. He has just been hit by a blast of purple energy coming from above and to the right: knocked back off balance, leaning backward with one foot lifted off the ground, eyes squeezed shut in pain, mouth open in a grunt, cape blown back, still gripping the golden sword raised in front of him like a shield.
+```
+
+### 8. Lunar recibe el golpe
+
+```
+Lunar, a slender bright-green frog fencer with big orange eyes, silver armor, a long flowing blue scarf and a thin curved katana with a glowing cyan blade. Three-quarter view facing right. She has just been hit by a blast of purple energy coming from above and to the right: knocked back off balance, leaning backward, one arm thrown up to protect her face, eyes squeezed shut, scarf whipping backward, katana held low and trailing behind her.
+```
+
+### 9. Solar celebra la victoria
+
+```
+Solar, a stocky olive-green toad warrior with golden armor, an orange cape with gold leaf patterns, a brown headband with green tails, a sun medallion on the chest and a broad golden leaf-shaped sword. Three-quarter view facing right. Victory pose: standing tall and proud with feet planted, golden sword raised straight up to the sky with one arm, other fist clenched in triumph, huge joyful open-mouth smile, eyes looking up, cape flowing in the wind.
+```
+
+### 10. Lunar celebra la victoria
+
+```
+Lunar, a slender bright-green frog fencer with big orange eyes, silver armor, a long flowing blue scarf and a thin curved katana with a glowing cyan blade. Three-quarter view facing right. Victory pose: standing light on her toes, katana raised straight up to the sky, other hand open in celebration, big happy smile, eyes looking up, scarf flowing in the wind.
+```
+
 ## Opcionales (para lucir más)
 
 ### 5. Don Zumbón renace (1 pose → `eclipse-rebirth.webp`)
