@@ -11,7 +11,9 @@
  * texturas precalculadas y mezcla aditiva, y las siluetas se calculan una vez.
  */
 import { glowSprite } from './fx.mjs?v=blade-1';
-import { crossPlan, forecastSolar } from './duel-actors.mjs?v=duelo-6';
+import { crossPlan, forecastSolar } from './duel-actors.mjs?v=duelo-11';
+/** Número fijo entre 0 y 1 para cada semilla: los destellos cambian de sitio sin parpadear al azar. */
+const hash = k => { const n = Math.sin(k * 12.9898) * 43758.5453; return n - Math.floor(n); };
 
 const TAU = Math.PI * 2;
 const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
@@ -45,6 +47,18 @@ export function silhouette(img, rgb) {
   c.fillStyle = 'rgb(' + rgb + ')'; c.fillRect(0, 0, canvas.width, canvas.height);
   byColor.set(rgb, canvas);
   return canvas;
+}
+
+/**
+ * Don Zumbón derrotado (tools/montar_zumbon.py): 880×655, 1,5 px por px de eclipse-beetle.webp (590 px de
+ * ancho = el tamaño del jefe). `crown`: dónde llevaba la corona, encima de la cabeza.
+ */
+export const DEFEATED_RIG = Object.freeze({ width: 880, height: 655, unit: 1.5, base: 590, crown: [500, 186] });
+/** Tamaño y punto de la corona del dibujo derrotado para un jefe de ancho `size`, respecto al centro del dibujo. */
+export function defeatedFrame(size) {
+  const R = DEFEATED_RIG, k = size / R.base / R.unit;
+  const w = R.width * k, h = R.height * k * 0.91;
+  return { w, h, crown: { x: (R.crown[0] - R.width / 2) * k, y: (R.crown[1] - R.height / 2) * k * 0.91 }, crownW: size * 0.19 };
 }
 
 // ───────── director ─────────
@@ -301,7 +315,7 @@ export class BossDirector {
     // El picado vencido sale despedido hacia el centro del cielo antes de estallar.
     const sky = { x: g.x + (dive ? g.size * 0.04 : 0), y: Math.max((this.hudBottom || 0) + (dive ? boss.dive.h * 0.55 : b.size * 0.3), b.y - b.size * 0.3) };
     this.finisher = {
-      t: 0, move, center, start: { ...center }, sky, size: dive ? boss.dive.w : b.size, boss: boss ? { ...boss } : null,
+      t: 0, move, center, start: { ...center }, sky, size: dive ? boss.dive.w : b.size, front: b.size, boss: boss ? { ...boss } : null,
       water: { x: center.x + (dive ? g.size * 0.1 : 0), y: g.pad.y - g.pad.ry * 0.62 },
       crownFrom: { x: sky.x + g.size * 0.08, y: sky.y - g.size * 0.2 },
       crownTo: { x: g.x, y: g.y - g.size * 0.02 },
@@ -508,7 +522,7 @@ export class BossDirector {
   }
 
   /** El eclipse del cielo, detrás del jefe: disco negro, corona, rayos y su reflejo en el agua. */
-  drawSky(ctx, v, clock) {
+  drawSky(ctx, v, clock, sunImg = null) {
     const { e, s, g, layout } = v;
     const sky = this.skyDisc(v);
     if (!sky) return;
@@ -568,11 +582,17 @@ export class BossDirector {
     ctx.fillStyle = disc;
     ctx.beginPath(); ctx.arc(x + shift, y, r, 0, TAU); ctx.fill();
     if (sunrise > 0) {
-      // El sol vuelve: disco cálido que asoma por detrás de la luna.
-      const sun = ctx.createRadialGradient(x, y, 0, x, y, r * 1.05);
-      sun.addColorStop(0, 'rgba(255,253,240,1)'); sun.addColorStop(0.75, 'rgba(255,226,150,1)'); sun.addColorStop(1, 'rgba(255,190,110,0)');
-      ctx.globalAlpha = sunrise * 0.95; ctx.fillStyle = sun;
-      ctx.beginPath(); ctx.arc(x, y, r * 1.05, 0, TAU); ctx.fill();
+      // El sol vuelve: asoma por detrás de la luna (el dibujo pintado, o un disco cálido si no cargó).
+      if (sunImg?.naturalWidth > 0) {
+        const d = r * 0.8 * 2 / 0.564; // disco algo menor que el eclipse; ocupa el 56,4 % del medio lado de cosmos-sun.webp
+        ctx.save(); ctx.globalAlpha = sunrise; ctx.translate(x, y); ctx.rotate(this.motion ? clock * 0.12 : 0);
+        ctx.drawImage(sunImg, -d / 2, -d / 2, d, d); ctx.restore();
+      } else {
+        const sun = ctx.createRadialGradient(x, y, 0, x, y, r * 1.05);
+        sun.addColorStop(0, 'rgba(255,253,240,1)'); sun.addColorStop(0.75, 'rgba(255,226,150,1)'); sun.addColorStop(1, 'rgba(255,190,110,0)');
+        ctx.globalAlpha = sunrise * 0.95; ctx.fillStyle = sun;
+        ctx.beginPath(); ctx.arc(x, y, r * 1.05, 0, TAU); ctx.fill();
+      }
       ctx.globalAlpha = vis * (1 - sunrise);
       ctx.fillStyle = disc; ctx.beginPath(); ctx.arc(x + shift, y, r, 0, TAU); ctx.fill();
     }
@@ -591,31 +611,37 @@ export class BossDirector {
     this.drawWaterGlow(ctx, v, x, r, rgb, vis * (0.8 + 0.5 * sunrise), clock);
   }
 
-  /** Reflejo del eclipse sobre el agua oscura, delante del nenúfar: trazos rotos que brillan. */
+  /** Reflejo del eclipse en el agua oscura, delante del nenúfar: destellos rotos que se mecen con las
+   *  ondas. Varios trazos suaves por fila, de largo y sitio distintos; la columna se abre con la
+   *  perspectiva, nace bajo el nenúfar y se apaga antes de los botones. */
   drawWaterGlow(ctx, v, x, r, rgb, alpha, clock) {
     const { g, layout } = v;
     const y0 = g.pad.y + g.pad.ry * 1.05, y1 = Math.max(y0 + 40, (this.controlsTop || layout.height) - 4);
     if (alpha <= 0.02 || y1 <= y0) return;
+    const t = this.motion ? clock : 0;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     // Resplandor suave de la columna
-    ctx.globalAlpha = 0.28 * alpha;
-    ctx.save(); ctx.translate(x, (y0 + y1) / 2); ctx.scale(r * 1.4 / 32, (y1 - y0) / 64 * 1.1);
+    ctx.globalAlpha = 0.2 * alpha;
+    ctx.save(); ctx.translate(x, (y0 + y1) / 2); ctx.scale(r * 1.25 / 32, (y1 - y0) / 64 * 1.1);
     ctx.drawImage(glowSprite(rgb, 0.1), -32, -32, 64, 64); ctx.restore();
-    // Trazos: más separados y anchos cuanto más cerca (perspectiva)
-    let y = y0, i = 0;
-    while (y < y1 && i < 22) {
+    const dash = glowSprite(rgb, 0.3);
+    let y = y0 + 3, i = 0;
+    while (y < y1 - 3 && i < 28) {
       const q = (y - y0) / (y1 - y0);
-      const n = Math.sin(i * 12.9898 + Math.floor(clock * 5 + i * 0.61) * 78.233) * 43758.5453;
-      const j = n - Math.floor(n);
-      const w = r * (0.35 + 0.9 * j) * (0.7 + q * 1.1);
-      const h = 1.5 + q * 3;
-      const sway = Math.sin(clock * 1.3 + i * 1.7) * r * 0.12;
-      ctx.globalAlpha = alpha * (0.55 - q * 0.35) * (0.45 + j * 0.55);
-      ctx.fillStyle = 'rgb(' + rgb + ')';
-      ctx.beginPath(); ctx.ellipse(x + sway, y, w, h, 0, 0, TAU); ctx.fill();
-      if (j > 0.6) { ctx.fillStyle = 'rgb(255,250,240)'; ctx.globalAlpha *= 0.6; ctx.beginPath(); ctx.ellipse(x + sway + w * 0.2, y, w * 0.35, h * 0.5, 0, 0, TAU); ctx.fill(); }
-      y += 5 + q * 16 + j * 6; i++;
+      const fade = Math.min(1, q * 7) * (1 - q) ** 1.3;
+      const spread = r * (0.22 + q * 0.85);
+      const n = 1 + Math.floor(hash(i + 1.3) * 3);
+      for (let k = 0; k < n; k++) {
+        const a = hash(i * 7.1 + k * 3.3), b = hash(i * 3.7 + k * 9.1);
+        const sway = Math.sin(t * (0.8 + a) + b * 6.3) * r * 0.09;
+        const cx = x + (a - 0.5) * 2 * spread + sway;
+        const w = r * (0.14 + 0.32 * b) * (0.6 + q), h = 2 + q * 4.5;
+        const shimmer = 0.5 + 0.5 * Math.sin(t * (1.5 + 2.2 * b) + a * 9);
+        ctx.globalAlpha = Math.min(1, alpha * fade * (0.34 + 0.56 * shimmer));
+        ctx.drawImage(dash, cx - w, y - h, w * 2, h * 2);
+      }
+      y += 4 + q * 12 + hash(i + 0.5) * 5; i++;
     }
     ctx.restore();
   }
@@ -761,9 +787,11 @@ export class BossDirector {
     const boss = f.boss;
     const size = v.g.size;
     if (boss && f.t < 2.1) {
-      const img = boss.img;
+      // Su dibujo de derrotado (sin corona, que sale volando) o, si no carga, el de ese momento.
+      const beaten = sprites.eclipseDefeated?.naturalWidth > 0 ? defeatedFrame(f.front) : null;
+      const img = beaten ? sprites.eclipseDefeated : boss.img;
       if (img?.naturalWidth > 0) {
-        const w = boss.w, h = boss.h;
+        const w = beaten ? beaten.w : boss.w, h = beaten ? beaten.h : boss.h;
         const ox = f.center.x - f.start.x, oy = f.center.y - f.start.y;
         let x = boss.x + ox, y = boss.y + oy, rot = 0, sc = 1, alpha = 1;
         if (f.t < 1.3) {
@@ -778,12 +806,20 @@ export class BossDirector {
         }
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.translate(x, y - h * 0.5); ctx.rotate(rot); ctx.scale(sc, sc);
+        ctx.translate(x, y - (beaten ? boss.h : h) * 0.5); ctx.rotate(rot); ctx.scale(sc, sc);
         ctx.drawImage(img, -w / 2, -h / 2, w, h);
         const white = silhouette(img, f.t < 1.3 ? COLORS.white : '60,30,90');
         if (white) {
           ctx.globalAlpha = alpha * (f.t < 1.3 ? 0.25 + 0.7 * ease(f.t / 1.2) : 0.55);
           ctx.drawImage(white, -w / 2, -h / 2, w, h);
+        }
+        // Hasta que estalla, la corona sigue en su cabeza, torcida y temblando.
+        const crown = sprites.crown;
+        if (beaten && f.t < 1.3 && crown?.naturalWidth > 0) {
+          const cw = beaten.crownW, ch = cw * crown.naturalHeight / crown.naturalWidth;
+          ctx.globalAlpha = alpha;
+          ctx.translate(beaten.crown.x, beaten.crown.y); ctx.rotate(0.38 + (this.motion ? Math.sin(clock * 31) * 0.08 : 0));
+          ctx.drawImage(crown, -cw / 2, -ch * 0.8, cw, ch);
         }
         ctx.restore();
       }

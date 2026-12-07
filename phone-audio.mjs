@@ -1,16 +1,13 @@
 import { BufferedPhoneFX } from './buffered-phone-fx.mjs';
+import { TRACKS, trackFor } from './soundtrack.mjs';
+
+export { trackFor };
 
 /** iPhone keeps music in native media playback and preloads combat effects. */
 const impactKinds = new Set(['hit','armor','cut','plate','damage','perfect','shield','boss']);
 export function prefersPhoneMedia(nav = globalThis.navigator) {
   return /iPhone|iPad|iPod/i.test(nav?.userAgent || '') ||
     (/Mac/i.test(nav?.platform || '') && nav?.maxTouchPoints > 1);
-}
-
-export function trackFor(mode, wave = 1, enraged = false) {
-  if (mode === 'boss') return enraged ? 'boss-rage' : 'boss';
-  if (mode === 'intro') return 'intro';
-  return mode === 'waves' ? 'wave-' + Math.max(1, Math.min(6, Math.floor(wave) || 1)) : null;
 }
 
 export function setPlaybackSession(nav = globalThis.navigator) {
@@ -44,12 +41,13 @@ export class PhoneAudio {
     this.fx.playsInline=true;
     this.fx.setAttribute?.('playsinline','');
     this.source(this.fx,'fx-ready');
-    this.source(this.music,'wave-1');
+    this.source(this.music,'oleadas-1');
     this.buffered.prepare();
     // Keep both players stable across taps. On iOS media permission is per element.
     this.music.addEventListener?.('error',()=>{if(this.requested)this.signal('blocked');});
     this.music.addEventListener?.('pause',()=>{
-      if(this.requested && this.music.paused && this.state==='ready')this.signal('idle');
+      // A one-shot cue (prologue, victory...) that simply ended is still sound working.
+      if(this.requested && this.music.paused && !this.music.ended && this.state==='ready')this.signal('idle');
     });
   }
   source(el,key) {
@@ -92,7 +90,7 @@ export class PhoneAudio {
     if(key===this.requested && !this.music.paused && this.state==='ready')return;
     this.requested=key;
     this.source(this.music,key);
-    this.music.loop=true;
+    this.music.loop=TRACKS[key]?.loop!==false;
     const seq=++this.tryId;
     this.signal('starting');
     let promise;

@@ -1,5 +1,5 @@
-import { computeFrogPose, drawFrogTeam, drawWaveBladeTrail } from './frog-animation.mjs?v=pond-1';
-import { drawCombatEnemy, drawCreatureSurface, enemyScreenPosition } from './combat-visuals.mjs?v=pond-1';
+import { computeFrogPose, drawFrogTeam, drawWaveBladeTrail } from './frog-animation.mjs?v=vivo-1';
+import { drawCombatEnemy, drawCreatureSurface, enemyScreenPosition } from './combat-visuals.mjs?v=duelo-3';
 import { depthOrder } from './pond-depth.mjs';
 
 /** Paint on the common ground plane, then let the nearer silhouettes overlap. */

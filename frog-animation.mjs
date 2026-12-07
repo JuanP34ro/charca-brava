@@ -15,6 +15,9 @@ export const ATTACK_DURATION = 0.52;
 export const HURT_DURATION = 0.60;
 export const SUPER_DURATION = 0.85;
 export const POWER_DURATION = 1.10;
+/** Celebración de una racha de 10: las dos saltan, Lunar (derecha) un instante después. */
+export const CHEER_DURATION = 0.80;
+const CHEER_HOP = 0.62, CHEER_STAGGER = 0.12;
 
 export const FROG_FRAMES = Object.freeze({
   guard: 0, windup: 1, strike: 2, followthrough: 3,
@@ -35,6 +38,15 @@ const smooth = value => {
 };
 const elapsed = (remaining, duration) => duration - clamp(finite(remaining), 0, duration);
 const modulo = (value, period) => ((value % period) + period) % period;
+
+/** Segundos desde que empezó el salto de racha de esta rana, o null si no le toca. */
+function cheerElapsed(activity, right) {
+  const left = finite(activity?.cheer);
+  if (!(left > 0)) return null;
+  const t = CHEER_DURATION - left - (right ? CHEER_STAGGER : 0);
+  return t >= 0 && t < CHEER_HOP ? t : null;
+}
+const threatOf = (activity, right) => clamp(finite(right ? activity?.threatRight : activity?.threatLeft), 0, 1);
 
 /** Pure stroke calculation. `lunge` is normalized, with full extension at .14s. */
 export function attackPose(remaining = 0) {
@@ -71,7 +83,9 @@ export function attackPose(remaining = 0) {
 /**
  * Compute one pose without Canvas or mutable state. `side` is left/right.
  * Layout uses the existing team's { x, y, size }; y is the team centre.
- * Timers: attackLeft/Right, hurtLeft/Right, super, power, wink. All in seconds.
+ * Timers: attackLeft/Right, hurtLeft/Right, super, power, wink, cheer. All in seconds.
+ * threatLeft/Right (0–1): how close the nearest bug on that side is; 1 = within sword range.
+ * calm: reduced motion (no trembling, the celebration is a chest puff instead of a jump).
  */
 export function computeFrogPose(side, layout, activity = {}) {
   const right = side === 'right';
@@ -137,6 +151,8 @@ export function computeFrogPose(side, layout, activity = {}) {
     x -= direction * recoil * clamp(size * 0.050, 7, 17);
     lift = Math.sin(Math.PI * p) * 7;
     rotation = -direction * recoil * 0.12;
+    // Se tambalea un poco antes de recuperar el equilibrio.
+    if (!activity.calm) rotation += direction * Math.sin(p * Math.PI * 4) * 0.05 * (1 - p);
     scaleX = 1 - recoil * 0.035; scaleY = 1 + recoil * 0.03;
   } else if (Number.isFinite(wavePhase) || finite(attackRemaining) > 0) {
     action = 'attack';
@@ -160,6 +176,37 @@ export function computeFrogPose(side, layout, activity = {}) {
     scaleX = 1 + Math.sin(p * Math.PI) * 0.075;
     scaleY = 1 + Math.sin(p * Math.PI) * 0.045;
     rotation = direction * Math.sin(p * TAU) * 0.045;
+  } else if (cheerElapsed(activity, right) !== null) {
+    // ¡Racha! Salto de alegría con las espadas en alto.
+    action = 'cheer';
+    const p = cheerElapsed(activity, right) / CHEER_HOP;
+    if (activity.calm) {
+      const puff = Math.sin(p * Math.PI);
+      scaleX += puff * 0.04; scaleY += puff * 0.04;
+    } else if (p < 0.16) {
+      const q = smooth(p / 0.16);
+      frame = FROG_FRAMES.crouch; scaleX = 1 + q * 0.09; scaleY = 1 - q * 0.11;
+    } else if (p < 0.84) {
+      const q = (p - 0.16) / 0.68;
+      frame = FROG_FRAMES.jump;
+      lift = Math.sin(q * Math.PI) * hopHeight * 1.9;
+      rotation = -direction * Math.sin(q * TAU) * 0.06;
+      scaleX = 0.97; scaleY = 1.04;
+    } else {
+      const q = smooth((p - 0.84) / 0.16);
+      frame = FROG_FRAMES.crouch; scaleX = 1.09 - q * 0.09; scaleY = 0.89 + q * 0.11;
+    }
+  } else if (threatOf(activity, right) > 0.35) {
+    // Un bicho se acerca por su lado: se inclina hacia él y, cuando está a tiro, se tensa.
+    action = 'ready';
+    const threat = threatOf(activity, right);
+    const lean = smooth((threat - 0.35) / 0.65);
+    rotation = direction * 0.05 * lean;
+    if (threat >= 1) {
+      scaleX = 1.03; scaleY = 0.955;
+      x += direction * 2;
+      if (!activity.calm) x += Math.sin(clock * 34 + (right ? 1.7 : 0)) * 0.7;
+    }
   } else {
     // Alternate hops: a leap and a soft landing, then a clearly readable rest.
     // Paused uses this same branch: the caller's frozen clock freezes the pose.
@@ -224,11 +271,10 @@ export function waveStrokePose(phaseTime) {
   return attackPose(0);
 }
 
-export function waveSword(side, layout, phaseTime = STRIKE_CONTACT, activity = {}) {
-  const prop = side === 'right' ? 'waveStrikeRight' : 'waveStrikeLeft';
-  const pose = computeFrogPose(side, layout, { ...activity, [prop]:phaseTime });
+/** Guarda y punta de la espada de una pose ya calculada, o null si en ese dibujo no se ve. */
+function swordOfPose(pose) {
   const marks = SWORD_MARKS[pose.frame];
-  if (!marks || pose.action !== 'attack') return null;
+  if (!marks) return null;
   const c=Math.cos(pose.rotation), s=Math.sin(pose.rotation);
   const world = ([u,v]) => {
     const x=(u-pose.anchorX)*pose.drawSize*pose.mirror*pose.scaleX;
@@ -236,6 +282,17 @@ export function waveSword(side, layout, phaseTime = STRIKE_CONTACT, activity = {
     return {x:pose.x+x*c-y*s,y:pose.y+x*s+y*c};
   };
   return { hilt: world(marks[0]), tip: world(marks[1]) };
+}
+
+export function waveSword(side, layout, phaseTime = STRIKE_CONTACT, activity = {}) {
+  const prop = side === 'right' ? 'waveStrikeRight' : 'waveStrikeLeft';
+  const pose = computeFrogPose(side, layout, { ...activity, [prop]:phaseTime });
+  return pose.action === 'attack' ? swordOfPose(pose) : null;
+}
+
+/** Espada de la rana tal como se dibuja ahora (para adornos como el brillo del menú). */
+export function frogSword(side, layout, activity = {}) {
+  return swordOfPose(computeFrogPose(side, layout, activity));
 }
 
 export function drawWaveBladeTrail(ctx, side, layout, phaseTime, activity = {}, calm = false) {

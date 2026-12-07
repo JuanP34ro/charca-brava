@@ -1,5 +1,5 @@
 import { clamp,ease,mix,point,quad } from './eclipse-shots.mjs';
-import { DIVE_RIG, POSE_RIG } from './duel-rig.mjs?v=duelo-6';
+import { DIVE_RIG, POSE_RIG } from './duel-rig.mjs?v=duelo-11';
 
 const LEFT='left';
 const usable=a=>a?.naturalWidth>0;
@@ -7,8 +7,14 @@ const color=(s,a)=>'rgba('+s+','+clamp(a)+')';
 export const GOLD='255,202,117',BLUE='104,226,255';
 const activePhase=['charge','window','counter','miss'];
 /** Giro extra (radianes) hacia Don Zumbón, que vuela por encima de las ranas. Los dibujos ya miran y
- *  apuntan hacia arriba (unos 60°); esto solo remata la estocada. Positivo = hacia el cielo. */
-export const AIM={wave:{left:.10,right:.12},dive:.05,miss:.12,recover:{left:.06,right:.07}};
+ *  apuntan hacia arriba (unos 60°); esto solo remata la estocada. Positivo = hacia el cielo.
+ *  miss: lo poco que se echan atrás al recibir el golpe (el dibujo «golpeada» ya va inclinado). */
+export const AIM={wave:{left:.10,right:.12},dive:.05,miss:.05,recover:{left:.06,right:.07}};
+/** Fallo: la onda las alcanza al empezar; en el picado, cuando el cuerno cae en el nenúfar (0,17 s).
+ *  Siguen golpeadas hasta HURT_END y vuelven a la guardia con la recuperación. */
+export const MISS_HIT={wave:0,dive:.17}, HURT_END=.62;
+/** Fotogramas de las tiras de Solar y Lunar (duel-rig.mjs / tools/montar_poses.py). */
+export const FRAME={guard:0,windup:1,strike:2,recover:3,hurt:4,victory:5};
 export function playerPose(e,g,side,clock,story,inAir,align=true) {
   const idx=side===LEFT?0:1, anchor=idx?g.right:g.left, mirror=idx?-1:1;
   const elapsed=e.visualTime-(e.swings?.[side]??-99);
@@ -33,13 +39,17 @@ export function playerPose(e,g,side,clock,story,inAir,align=true) {
       // La recuperación baja la espada desde arriba: sigue mirando al jefe.
       angle=-mirror*AIM.recover[side]*back;
     }
-  } else if(e.move==='dive'&&side===LEFT&&(e.phase==='charge'||e.phase==='window')){
+  } else if(e.move==='dive'&&side===LEFT&&['charge','window','miss'].includes(e.phase)){
     frame=1;sy=.951;lunge=-.016;
-  } else if(e.phase==='miss'){
-    const q=clamp(e.t/.48);
-    // La onda las empuja hacia atrás, cada una hacia fuera.
-    frame=3;lunge=-.065*Math.sin(q*Math.PI);angle=-mirror*AIM.miss*Math.sin(q*Math.PI);
-  } else if(!story)sy=1+Math.sin(clock*4.4+idx)*.01;
+  } else if(!story&&e.phase!=='miss')sy=1+Math.sin(clock*4.4+idx)*.01;
+  const hit=e.phase==='miss'?e.t-(MISS_HIT[e.move]??0):-1;
+  if(hit>=0){
+    // Les ha dado: pose de golpeadas, empujadas hacia fuera; al final, recuperación y a la guardia.
+    const q=clamp(hit/.48);
+    frame=e.t<HURT_END?FRAME.hurt:FRAME.recover;
+    sx=sy=1;y=0;
+    lunge=-.065*Math.sin(q*Math.PI);angle=-mirror*AIM.miss*Math.sin(q*Math.PI);
+  }
   if(e.move==='dive'&&side===LEFT && activePhase.includes(e.phase)){
     const take=e.phase==='charge'?ease(e.t/.48):
       e.phase==='counter'?1-ease((e.t-.65)/.49):e.phase==='miss'?1-ease((e.t-.43)/.34):1;
@@ -59,6 +69,14 @@ export function playerPose(e,g,side,clock,story,inAir,align=true) {
     if(enter>0&&release>0)pose.x+=crossPlan(g,c).dx[side]*enter*release;
   }
   return pose;
+}
+/** Victoria: con el estallido de Don Zumbón (t = segundos desde el golpe final) alzan las armas y dan
+ *  un saltito; la corona vuela hacia ellas y cae entre las dos. */
+export const VICTORY_AT=1.35;
+export function victoryPose(p,t,g,moving){
+  if(!(t>=VICTORY_AT))return p;
+  const hop=moving?Math.sin(clamp((t-VICTORY_AT)/.38)*Math.PI)*g.size*.035:0;
+  return {...p,frame:FRAME.victory,x:p.anchor.x,y:p.anchor.y-hop,w:g.size*(p.idx?.60:.66),sy:1,angle:0,active:false};
 }
 function project(p,x,y,ax,ay,w,h){
   const u=(x-ax)*w*p.mirror,v=(y-ay)*h,c=Math.cos(p.angle),s=Math.sin(p.angle);
@@ -97,7 +115,7 @@ export function paintFrogSprite(ctx,sprites,p,alpha){
   const img=(p.idx?sprites.lunarSet:sprites.solarSet)||null;
   if(!usable(img))return false;
   const points=duelPosePoints(p);
-  const cellW=img.naturalWidth/4,cellH=img.naturalHeight;
+  const cellW=img.naturalWidth/POSE_RIG[p.idx].length,cellH=img.naturalHeight;
   const [ax,ay]=points.foot, x0=-ax*points.w, y0=-ay*points.h;
   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.angle);ctx.scale(p.mirror,1);ctx.globalAlpha*=alpha;
   ctx.drawImage(img,p.frame*cellW,0,cellW,cellH,x0,y0,points.w,points.h);

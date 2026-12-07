@@ -1,18 +1,22 @@
-import { drawEclipse, eclipseGeometry, eclipseShot } from './eclipse-scene.mjs?v=duelo-6';
-import { BossDirector } from './boss-fx.mjs?v=duelo-6';
-import { DuelDirector } from './duel-fx.mjs?v=duelo-6';
+import { drawEclipse, eclipseGeometry, eclipseShot } from './eclipse-scene.mjs?v=duelo-11';
+import { BossDirector } from './boss-fx.mjs?v=duelo-11';
+import { DuelDirector } from './duel-fx.mjs?v=duelo-11';
+import { drawVictoryCard } from './victory-card.mjs?v=duelo-11';
 import { GameModel, DIFFICULTIES, POWER_NAMES, WAVE_SECONDS, ROUND_SECONDS, UPGRADES } from './core.mjs?v=duelo-2';
-import { drawFrogTeam, drawWaveBladeTrail, waveSword, ATTACK_DURATION, HURT_DURATION, SUPER_DURATION, POWER_DURATION } from './frog-animation.mjs?v=pond-1';
+import { drawFrogTeam, drawWaveBladeTrail, waveSword, frogSword, computeFrogPose, ATTACK_DURATION, HURT_DURATION, SUPER_DURATION, POWER_DURATION, CHEER_DURATION } from './frog-animation.mjs?v=vivo-1';
 import { enemyScreenPosition, drawCombatEnemy, bossScreenPosition, drawBoss, drawArenaAccents } from './combat-visuals.mjs?v=duelo-3';
 import { icon, PERK_ICONS, MEDALS, readProfile, recordRun } from './profile.mjs';
 import { Effects, drawGlow } from './fx.mjs?v=blade-1';
-import { Ambient } from './ambient.mjs';
-import { Music } from './music.mjs?v=audio-trial-1';
-import { PhoneAudio, prefersPhoneMedia, setPlaybackSession } from './phone-audio.mjs';
+import { Ambient } from './ambient.mjs?v=vivo-2';
+import { DIVE, menuMoon, drawMenuSky, gleamProgress, drawSwordGleam, diveZoom, drawDiveWater, drawDiveVeil } from './menu-scene.mjs?v=vivo-2';
+import { Music, TrackMusic } from './music.mjs?v=banda-1';
+import { trackFor } from './soundtrack.mjs';
+import { FILM_FILES, FILMS, filmFrame, drawFilm } from './film.mjs?v=cine-1';
+import { PhoneAudio, prefersPhoneMedia, setPlaybackSession } from './phone-audio.mjs?v=banda-1';
 
 import { STRIKE_CONTACT, STRIKE_DURATION } from './sword-timing.mjs';
 import { makePondStage, bladeContact } from './pond-depth.mjs';
-import { drawPondActors } from './pond-painter.mjs';
+import { drawPondActors } from './pond-painter.mjs?v=vivo-1';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game-canvas');
@@ -42,10 +46,16 @@ let clock = 0, lastFrame = 0, previousState = '', previousLives = -1;
 let toastTime = 0, lastMissTip = -10;
 let chapterTime = 0, lastWaspTip = -10, lastPerks = '', infoOpen = null;
 const music = new Music();
+// Banda sonora grabada (la misma del iPhone); `music` queda de respaldo si el navegador no lee los .m4a.
+const tracks = new TrackMusic();
+// El menú solo pone música después del primer toque (antes, el navegador no deja sonar nada).
+let audioTouched = false;
 let arenaNoteUntil = 0;
 let shake = 0, shownScore = 0, shownWave = 0, introLanded = false, iris = 0, lastCombo = 0;
 const IRIS_TIME = 0.7;
-const timers = { hurt: 0, hurtLeft: 0, hurtRight: 0, super: 0, power: 0, wink: 0, left: 0, right: 0, perfect: 0, victory: 0, shield: 0, glow: 0 };
+// Zambullida al pulsar JUGAR desde el menú: segundos desde el toque (-1 = ninguna).
+let diveT = -1;
+const timers = { hurt: 0, hurtLeft: 0, hurtRight: 0, super: 0, power: 0, wink: 0, cheer: 0, left: 0, right: 0, perfect: 0, victory: 0, shield: 0, glow: 0 };
 const freshTimers = new Set();
 function triggerTimer(name, duration) { timers[name] = duration; freshTimers.add(name); }
 const fx = new Effects(), ambient = new Ambient();
@@ -66,7 +76,10 @@ function held(side) {
 }
 const sprites = {};
 let currentFinaleLine='';
-const SPRITE_FILES = { guard: 'frogs-guard.png', actions: 'frog-actions-v2.png', pond: 'pond.webp', enemies: 'enemies-v3.png', royal:'royal-beetle.webp', eclipseBoss:'eclipse-beetle.webp', solar:'solar.webp', lunar:'lunar.webp', crown:'eclipse-crown.webp', divingBoss:'diving-beetle.webp', solarSet:'solar-poses-up.webp', lunarSet:'lunar-poses-up.webp', fallen:'frog-fallen.webp', kneel:'frog-kneel.webp', ascend:'frog-ascend.webp' };
+const SPRITE_FILES = { guard: 'frogs-guard.png', actions: 'frog-actions-v2.png', pond: 'pond.webp', enemies: 'enemies-v3.png', royal:'royal-beetle.webp', eclipseBoss:'eclipse-beetle.webp', solar:'solar.webp', lunar:'lunar.webp', crown:'eclipse-crown.webp', divingBoss:'diving-beetle.webp', solarSet:'solar-poses-up.webp?v=poses-6', lunarSet:'lunar-poses-up.webp?v=poses-6', fallen:'frog-fallen.webp', kneel:'frog-kneel.webp', ascend:'frog-ascend.webp',
+  menuMoon:'menu-moon.webp?v=amb-1', cosmosSun:'cosmos-sun.webp?v=amb-1', cosmosMoon:'cosmos-moon.webp?v=amb-1', frontLeft:'front-left.webp?v=amb-1', frontRight:'front-right.webp?v=amb-1',
+  lotusClosed:'lotus-closed.webp?v=amb-1', lotusHalf:'lotus-half.webp?v=amb-1', lotusOpen:'lotus-open.webp?v=amb-1',
+  eclipseHurt:'eclipse-hurt.webp?v=zumbon-1', eclipseDefeated:'eclipse-defeated.webp?v=zumbon-1', eclipseRebirth:'eclipse-rebirth.webp?v=zumbon-1' };
 const LOADING_LINES = ['Afilando espadas…', 'Llenando la charca…', 'Despertando a las ranas…', 'Molestando a Don Zumbón…'];
 let spritesDone = 0;
 function spriteSettled() {
@@ -82,6 +95,20 @@ function finishLoading() {
   if (!screen || screen.dataset.done) return;
   screen.dataset.done = 'true';
   setTimeout(() => { screen.hidden = true; }, 600);
+  loadFilmImages();
+}
+/** Viñetas del prólogo y el epílogo: se piden al terminar la carga, sin hacer esperar a nadie. */
+const filmImages = {};
+let filmLoading = false;
+function loadFilmImages() {
+  if (filmLoading) return;
+  filmLoading = true;
+  for (const [key, file] of Object.entries(FILM_FILES)) {
+    const image = new Image();
+    image.decoding = 'async';
+    image.onload = () => { const ready = () => { filmImages[key] = image; }; image.decode ? image.decode().then(ready, ready) : ready(); };
+    image.src = new URL('./assets/' + file, import.meta.url).href;
+  }
 }
 for (const [key, file] of Object.entries(SPRITE_FILES)) {
   const image = new Image();
@@ -105,14 +132,22 @@ function resize() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   measureBossHud(); measureEclipseHud();
 }
-/** Hueco libre para el duelo final: entre el panel del jefe y los botones. */
+/** Hueco libre para el duelo final: entre el marcador (o el panel del jefe) y los botones (o el panel). */
+let eclipseHudBox = null;
 function measureEclipseHud() {
   const hud = $('eclipse-hud'), controls = $('controls');
   const box = hud && !hud.hidden ? hud.getBoundingClientRect() : null;
   // Al terminar el combate el panel se oculta: se conserva la medida para que la cámara no salte.
-  if (box && box.height) director.hudBottom = box.bottom;
+  if (box && box.height) {
+    // En vertical el panel va abajo, sobre los botones; el cielo empieza bajo el marcador de arriba.
+    const below = box.top > height * 0.5;
+    eclipseHudBox = { top: box.top, bottom: box.bottom, below, sky: below ? $('hud')?.getBoundingClientRect().bottom || 0 : box.bottom };
+  }
   const pad = controls?.getBoundingClientRect();
   if (pad && pad.height) director.controlsTop = pad.top;
+  if (!eclipseHudBox) return;
+  director.hudBottom = eclipseHudBox.sky;
+  if (eclipseHudBox.below) director.controlsTop = Math.min(director.controlsTop || eclipseHudBox.top, eclipseHudBox.top);
 }
 /** Dónde tapa el panel del jefe, para que los números no queden debajo. */
 function measureBossHud() {
@@ -125,12 +160,12 @@ window.addEventListener('resize', resize, { passive: true });
 window.visualViewport?.addEventListener('resize', resize, { passive: true });
 resize();
 
-function scene() {
+function scene(asMenu = false) {
   const short = height < 500;
   const top = short ? 78 : 130;
   const bottom = height - (short ? 100 : 168);
   const arena = Math.max(110, bottom - top);
-  const menu = game.state === 'menu';
+  const menu = asMenu || game.state === 'menu';
   const layout = {
     width, height,
     x: width / 2,
@@ -191,9 +226,16 @@ function setSoundUI() {
   button.title=label;
 }
 
+/** Qué suena ahora (soundtrack.mjs convierte esto en una pista). */
 function musicMode() {
-  if (!soundOn || document.hidden || game.state!=='playing')return null;
-  if (game.eclipse) return game.eclipse.phase==='story' ? null : 'boss';
+  if (!soundOn || document.hidden) return null;
+  if (film) return film.id;
+  if (game.state === 'menu') return audioTouched ? 'menu' : null;
+  // Al ganar: fanfarria, luego el epílogo, y su último acorde sigue sonando bajo la tarjeta de puntos.
+  if (game.state === 'won') return document.body.dataset.afterFilm ? (epilogueDone ? 'epilogue' : null) : 'won';
+  if (game.state === 'lost') return 'lost';
+  if (game.state !== 'playing') return null;
+  if (game.eclipse) return game.eclipse.phase === 'story' ? 'story' : 'eclipse';
   return game.stage==='boss' ? (game.boss?.phase==='intro'?'intro':'boss') : 'waves';
 }
 function musicOptions() {
@@ -206,6 +248,7 @@ function setWebSound(state) {
 /** Call inside the actual click/key handler, not from a timer. */
 function ensureAudio({ test = false, retry = false } = {}) {
   if (!soundOn) return;
+  audioTouched = true;
   if (phoneAudio) {
     if(retry) {
       setPlaybackSession();
@@ -226,6 +269,7 @@ function ensureAudio({ test = false, retry = false } = {}) {
       const data=noiseBuffer.getChannelData(0);
       for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
       music.attach(audio,noiseBuffer);
+      tracks.attach(audio);
       const current=audio;
       audio.addEventListener?.('statechange',()=>{
         if(audio!==current)return;
@@ -336,10 +380,14 @@ function sound(kind) {
   }
 }
 
+const LEGACY_MODES = { waves: 'waves', intro: 'intro', boss: 'boss', eclipse: 'boss' };
 function musicTick() {
   const mode=musicMode(), opts=musicOptions();
   if(phoneAudio){phoneAudio.sync(mode,opts);return;}
-  if(audio)music.tick(mode,opts);
+  if(!audio)return;
+  if(tracks.failed){tracks.tick(null);music.tick(LEGACY_MODES[mode]??null,opts);return;}
+  music.tick(null);
+  tracks.tick(trackFor(mode,opts.wave,opts.enraged));
 }
 
 function chapter(kicker, title, duration = 1.75) {
@@ -527,7 +575,7 @@ function handleEvents() {
           bump('multiplier-value', 1.5);
         }
         if (event.combo > 0 && event.combo % 10 === 0) {
-          timers.wink = 0.65;
+          timers.wink = 0.65; triggerTimer('cheer', CHEER_DURATION);
           if (!wave) toast('RACHA ' + event.combo + ' · ¡Menudos bíceps!', 1.6);
         }
         break;
@@ -748,7 +796,9 @@ function handleEvents() {
         arenaNote();
         toastTime = chapterTime = 0; toastQueue.length = 0;
         finishUI(event);
-        sound(event.outcome === 'won' ? 'win' : 'damage');
+        // Al ganar ya suena la fanfarria de la banda sonora; el tintineo antiguo, solo si no hay música grabada.
+        if (event.outcome !== 'won') sound('damage');
+        else if (phoneAudio ? phoneAudio.state !== 'ready' : !audio || tracks.failed) sound('win');
         break;
     }
   }
@@ -775,6 +825,20 @@ function countUp(node, target, delay = 0) {
 }
 countUp.run = 0;
 
+let resultHeroStart = null;
+/** Dibuja la escena de victoria de la tarjeta de resultado mientras se ve. */
+function drawResultHero(now) {
+  const hero = $('result-hero');
+  if (resultHeroStart === null || !hero || hero.hidden || !['won','lost'].includes(game.state)) return;
+  const box = hero.getBoundingClientRect();
+  if (!box.width || !box.height) return;
+  const w = Math.round(box.width * dpr), h = Math.round(box.height * dpr);
+  if (hero.width !== w || hero.height !== h) { hero.width = w; hero.height = h; }
+  const c = hero.getContext('2d');
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawVictoryCard(c, box.width, box.height, Math.max(0, (now - resultHeroStart) / 1000), sprites, moving());
+}
+
 function finishUI(event) {
   const oldBest = best;
   const retry=event.outcome==='lost' && event.reason==='eclipse';
@@ -787,6 +851,12 @@ function finishUI(event) {
   const victory = event.outcome === 'won';
   const art = $('result-art');
   if (art) art.src = new URL('./assets/' + (victory ? 'frogs-clang.png' : 'frogs-surprise.png'), import.meta.url).href;
+  // Tras el Eclipse celebran Solar y Lunar: escena animada en lugar del dibujo de las ranas.
+  const eclipseWin = victory && event.reason === 'eclipse';
+  if (art) art.hidden = eclipseWin;
+  $('result-hero').hidden = !eclipseWin;
+  resultHeroStart = null;
+  if (eclipseWin) scheduleEpilogue();
   text('result-title', victory ? '¡La charca es vuestra!' : event.reason==='timeout' ? 'Se acabó el tiempo.' : 'Hoy mandan los bichos.');
   text('restart-button',retry?'REINTENTAR BATALLA FINAL':event.practice?'REPETIR PRUEBA':'OTRA RONDA');
   text('result-copy',event.practice ? 'Prueba sin puntos guardados ni medallas.':
@@ -931,13 +1001,14 @@ function updateEclipseUI(e){
   if(e&&active){
     const dive=e.move==='dive';
     const labels=dive
-      ? {charge:'Picado del cuerno · prepara a Solar',window:'¡Solar, bloquea el picado!',counter:e.armedHit?'':'¡Cuerno frenado!',miss:'Solar bloquea al destello dorado.'}
+      ? {charge:e.cycle===1?'Picado · al destello, toca Solar':'Picado del cuerno · prepara a Solar',window:'¡Solar, bloquea el picado!',counter:e.armedHit?'':'¡Cuerno frenado!',miss:'Solar bloquea al destello dorado.'}
       : {charge:'Onda del eclipse · prepara las dos',window:e.first?'¡Ahora la otra espada!':'¡Toca las dos espadas, una tras otra!',counter:e.armedHit?(e.crossSent?'¡Espadas cruzadas!':''):'¡Onda devuelta!',miss:'La próxima onda: espera al dorado.'};
     const line=labels[e.phase]||'';
     if(line!==currentFinaleLine){text('eclipse-line',line);currentFinaleLine=line;}
     $('eclipse-life').style.width=e.hp/e.maxHp*100+'%';
     $('eclipse-window').style.width=(e.phase==='window'?Math.max(0,1-e.t/e.duration)*100:0)+'%';
-    text('control-hint',e.phase==='window'?'':e.cycle===1&&e.phase==='charge'?'Al destello, toca Solar.':'');
+    // Las instrucciones van en el panel, junto a los botones.
+    text('control-hint','');
   }
   for(const [side,label] of [['left','SOLAR'],['right','LUNAR']]){
     const b=$('attack-'+side);
@@ -948,15 +1019,65 @@ function updateEclipseUI(e){
   }
 }
 
+// ───────── prólogo y epílogo ─────────
+let film = null, filmPending = null;
+// El epílogo terminó entero (no saltado): su último acorde se deja sonar bajo la tarjeta de puntos.
+let epilogueDone = false;
+const FILM_SKIP_GRACE = .6;
+/** Reproduce una cinemática por encima del juego; `then` se llama al acabar o al saltarla. */
+function playFilm(id, then) {
+  closeInfo(); clearHolds(); loadFilmImages();
+  film = { id, t: 0, then };
+  filmPending = null;
+  document.body.dataset.film = id;
+  const skip = $('film-skip'); if (skip) { skip.hidden = false; skip.focus?.({ preventScroll: true }); }
+}
+function endFilm() {
+  const done = film;
+  if (done?.id === 'epilogue' && done.t >= FILMS.epilogue.duration) epilogueDone = true;
+  film = null;
+  delete document.body.dataset.film;
+  const skip = $('film-skip'); if (skip) skip.hidden = true;
+  done?.then?.();
+}
+function skipFilm() {
+  if (film && film.t >= FILM_SKIP_GRACE) endFilm();
+}
+/** JUGAR: la primera vez, antes de la partida, se cuenta cómo empezó todo. */
+function play() {
+  if (game.state === 'menu' && store.get('prologue') !== 'seen' && !previewFinale) {
+    playFilm('prologue', () => { store.set('prologue', 'seen'); start(); });
+    ensureAudio({ retry: true });  // ya con el prólogo puesto: su música arranca con este mismo toque
+  } else start();
+}
+/** Tras vencer al Eclipse: cuando la corona ya está en su sitio, el epílogo; después, la tarjeta de puntos. */
+function scheduleEpilogue() {
+  filmPending = { id: 'epilogue', wait: moving() ? 3.2 : 1.6 };
+  epilogueDone = false;
+  document.body.dataset.film = 'pending';
+}
+function revealResult() {
+  document.body.dataset.afterFilm = 'true';
+  resultHeroStart = lastFrame + 500;
+}
+function cancelFilms() {
+  filmPending = null; epilogueDone = false;
+  if (film) { film = null; const skip = $('film-skip'); if (skip) skip.hidden = true; }
+  delete document.body.dataset.film; delete document.body.dataset.afterFilm;
+}
+
 function start({practice=false,retry=false}={}) {
+  cancelFilms();
   closeInfo(); clearHolds();
   phoneAudio?.stop(true);
   fx.clear(); fallen.length = 0; hitStop = 0;
   for (const key of Object.keys(timers)) timers[key] = 0;
   freshTimers.clear();
-  shake = 0; lastMissTip = lastWaspTip = -10; music.reset();
+  shake = 0; lastMissTip = lastWaspTip = -10; music.reset(); tracks.reset();
   lastPerks = '\u0000';
-  iris = moving() ? IRIS_TIME : 0;
+  // Desde el menú, las ranas saltan y la cámara se zambulle; si no, el círculo de siempre.
+  diveT = game.state === 'menu' && !practice && !retry && moving() ? 0 : -1;
+  iris = moving() && diveT < 0 ? IRIS_TIME : 0;
   if(retry && game.retryEclipse()) {}
   else if(practice)game.playEclipsePreview();
   else game.start();
@@ -985,7 +1106,8 @@ function pause() {
 }
 
 function goMenu() {
-  closeInfo(); clearHolds(); arenaNote(); game.menu();
+  cancelFilms();
+  closeInfo(); clearHolds(); arenaNote(); game.menu(); diveT = -1;
   fx.clear(); fallen.length = 0; hitStop = 0;
   for (const key of Object.keys(timers)) timers[key] = 0;
   freshTimers.clear(); shake = 0; toastTime = chapterTime = 0; toastQueue.length = 0;
@@ -993,7 +1115,11 @@ function goMenu() {
 }
 
 function click(id, fn) { $(id)?.addEventListener('click', fn); }
-click('start-button', start);
+// En el menú, el primer toque (sea donde sea) despierta el sonido y pone su música.
+document.addEventListener('click', () => {
+  if (!audioTouched && soundOn && game.state === 'menu' && !film) ensureAudio({ retry: true });
+}, true);
+click('start-button', play);
 click('restart-button', () => start({retry:game.state==='lost'&&Boolean(game.eclipse),practice:game.practice}));
 click('practice-eclipse', () => start({practice:true}));
 click('skip-eclipse', () => {if(game.skipEclipseStory()){ensureAudio({retry:true});handleEvents();syncUI();}});
@@ -1003,7 +1129,10 @@ click('menu-button', goMenu);
 click('pause-menu-button', goMenu);
 click('help-button', () => showInfo('help-screen'));
 click('medals-button', () => { updateProfileUI(); showInfo('medals-screen'); });
-click('help-play-button', start);
+click('help-play-button', play);
+click('story-button', () => { playFilm('prologue', () => store.set('prologue', 'seen')); ensureAudio({ retry: true }); });
+$('film-skip')?.addEventListener('pointerdown', event => { event.preventDefault(); skipFilm(); });
+$('film-skip')?.addEventListener('click', skipFilm);
 document.querySelectorAll('[data-difficulty]').forEach(button => button.addEventListener('click', () => chooseDifficulty(button.dataset.difficulty)));
 $('menu-screen').querySelector('.difficulty-picker')?.addEventListener('keydown', event => {
   if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
@@ -1058,6 +1187,10 @@ function runHeldAttacks(dt) {
 document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   const code = event.code;
+  if (film || filmPending) {
+    if (film && ['Enter', 'Space', 'Escape'].includes(code)) { event.preventDefault(); skipFilm(); }
+    return;
+  }
   if (infoOpen) { if(code==='Escape') {event.preventDefault();closeInfo();} return; }
   if (game.state==='upgrade') {
     if (['Digit1','Digit2','Digit3','Numpad1','Numpad2','Numpad3'].includes(code)) {
@@ -1077,7 +1210,7 @@ document.addEventListener('keydown', event => {
     }
   } else if (code === 'Enter' && (game.state === 'menu' || game.state === 'won' || game.state === 'lost')) {
     if(event.target instanceof HTMLButtonElement) return;
-    event.preventDefault(); start();
+    event.preventDefault(); game.state === 'menu' ? play() : start();
   }
 });
 document.addEventListener('keyup',event=>{
@@ -1091,8 +1224,39 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function drawBackground() {
-  ambient.drawBase(ctx, { clock, phase: game.state === 'menu' ? 'menu' : game.stage });
+  // Las flores de loto: en el menú, las oleadas y el primer duelo; en el Eclipse solo al amanecer.
+  const fin = game.eclipse && game.state !== 'won' ? director.finisher : null;
+  const lotus = !game.eclipse || dawnBloom() ? { closed: sprites.lotusClosed, half: sprites.lotusHalf, open: sprites.lotusOpen,
+    alpha: fin ? Math.min(1, Math.max(0, (fin.t - 1.3) / 1.2)) : 1 } : null;
+  ambient.drawBase(ctx, { clock, phase: game.state === 'menu' ? 'menu' : game.stage, calm: !moving(), lotus });
+  if (game.state === 'menu') drawMenuSky(ctx, { moon: menuMoon(titleBox()), hide: ambient.paintedMoon(), clock, moving: moving(), beetle: sprites.royal, moonImg: sprites.menuMoon, width, dpr });
   ambient.drawFireflies(ctx, clock, Boolean(game.boss?.enraged && game.boss.hp > 0));
+  if (!game.eclipse) ambient.drawDragonflies(ctx, clock, game.state === 'menu' ? 'menu' : game.stage, !moving());
+}
+
+/**
+ * Escena «de menú» que va del tamaño del menú al de la partida durante el salto de la zambullida,
+ * para que las ranas no cambien de golpe al caer al nenúfar.
+ */
+function diveLayout(t, layout) {
+  const from = scene(true), k = (n => n * n * (3 - 2 * n))(Math.min(1, Math.max(0, t / DIVE.splash)));
+  const left = computeFrogPose('left', layout, { state: 'playing' }), right = computeFrogPose('right', layout, { state: 'playing' });
+  const size = left.drawSize / .78, to = { x: (left.baseX + right.baseX) / 2, y: left.baseY - size * .28, size };
+  return { ...from, x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k, size: from.size + (to.size - from.size) * k };
+}
+
+/** Tras vencer a Don Zumbón amanece y las flores de loto se abren. */
+function dawnBloom() { return game.state === 'won' || Boolean(game.eclipse && director.finisher); }
+
+/** Caja del título del menú sin su vaivén (para colocar la luna detrás). Se mide poco. */
+let titleCache = { key: '', at: -9, box: null };
+function titleBox() {
+  const key = width + 'x' + height;
+  if (titleCache.key === key && Math.abs(clock - titleCache.at) < 1) return titleCache.box;
+  const h1 = document.querySelector('.menu-heading h1'), parent = h1?.offsetParent;
+  const r = parent?.getBoundingClientRect?.();
+  titleCache = { key, at: clock, box: r && h1.offsetWidth ? { x: r.left + h1.offsetLeft, y: r.top + h1.offsetTop, w: h1.offsetWidth, h: h1.offsetHeight } : null };
+  return titleCache.box;
 }
 
 function drawEnemy(enemy, layout, reflect = true) {
@@ -1110,11 +1274,24 @@ function paintFrogAura(layout) {
   }
 }
 
+/** Lo cerca que está el bicho más próximo de cada lado (1 = a tiro), solo en las oleadas. */
+function frogThreats() {
+  if (game.stage !== 'waves' || !['playing','paused'].includes(game.state)) return { threatLeft: 0, threatRight: 0 };
+  let threatLeft = 0, threatRight = 0;
+  const reach = Math.max(.01, game.reach);
+  for (const enemy of game.enemies) {
+    const near = Math.min(1, Math.max(0, enemy.progress) / reach);
+    if (enemy.side === 'left') threatLeft = Math.max(threatLeft, near); else threatRight = Math.max(threatRight, near);
+  }
+  return { threatLeft, threatRight };
+}
+
 function frogActivity() {
   return { clock,state:game.state,powerLevel:game.powerLevel,
     waveStrikeLeft:game.strikeElapsed('left'),waveStrikeRight:game.strikeElapsed('right'),
     attackLeft:timers.left,attackRight:timers.right,hurtLeft:timers.hurtLeft,hurtRight:timers.hurtRight,
-    super:timers.super,power:timers.power,wink:timers.wink,flash:timers.glow*1.6,
+    super:timers.super,power:timers.power,wink:timers.wink,cheer:timers.cheer,flash:timers.glow*1.6,
+    ...frogThreats(),calm:!moving(),
     alarm:game.boss?.phase==='intro'&&game.boss.phaseTime/game.boss.phaseDuration>.2?1:0 };
 }
 
@@ -1127,6 +1304,13 @@ function drawFrogs(layout) {
   paintFrogAura(layout);
   const activity=frogActivity();
   drawFrogTeam(ctx,layout,activity,sprites.actions,sprites.guard);
+  if(game.state==='menu'&&sprites.actions&&moving()) {
+    // En el menú, un brillo recorre la espada de una y luego la de la otra.
+    for (const side of ['left','right']) {
+      const p=gleamProgress(clock,side);
+      if(p!==null)drawSwordGleam(ctx,frogSword(side,layout,activity),p);
+    }
+  }
   if(sprites.actions) {
     drawWaveBladeTrail(ctx,'left',layout,activity.waveStrikeLeft,activity,!moving()||timers.hurtLeft>0||timers.super>0);
     drawWaveBladeTrail(ctx,'right',layout,activity.waveStrikeRight,activity,!moving()||timers.hurtRight>0||timers.super>0);
@@ -1264,6 +1448,13 @@ function ageEffects(dt, frozen) {
   }
   shake = Math.max(0, shake - dt * 30);
   iris = Math.max(0, iris - dt);
+  if (diveT >= 0) {
+    const before = diveT;
+    diveT += dt;
+    // En el chapuzón, Solar y Lunar caen al nenúfar desde lo alto de su salto.
+    if (before < DIVE.splash && diveT >= DIVE.splash) timers.cheer = CHEER_DURATION - .31;
+    if (diveT >= DIVE.time + .5 || game.state === 'menu') diveT = -1;
+  }
   // Cámara lenta en el golpe final al jefe.
   fx.update(timers.victory > 1.5 && moving() ? dt * 0.35 : dt);
   if (toastTime > 0) { toastTime -= dt; if (toastTime <= 0) $('toast')?.classList.remove('show'); }
@@ -1282,13 +1473,18 @@ function frame(timestamp) {
     ageEffects(dt, frozen);
     const e=game.eclipse;
     const weatherPhase=e?.phase==='story' ? (['reveal','wave'].includes(e.shown)?'eclipse-storm':'eclipse-calm') : game.stage;
-    const weather = ambient.update(dt, { phase: game.state === 'menu' ? 'menu' : weatherPhase, wave: game.wave, enraged: Boolean(game.boss?.enraged) });
+    const weather = ambient.update(dt, { phase: game.state === 'menu' ? 'menu' : weatherPhase, wave: game.wave, enraged: Boolean(game.boss?.enraged), won: dawnBloom() });
     if (!game.eclipse && weather === 'thunder') { sound('thunder'); if (moving()) shake = Math.max(shake, 2); }
   }
   if (frozen) hitStop = Math.max(0, hitStop - dt);
   else { game.update(dt * director.timeScale); handleEvents(); runHeldAttacks(dt); }
+  if (filmPending && (filmPending.wait -= dt) <= 0) {
+    if (game.state === 'won') playFilm(filmPending.id, revealResult); else cancelFilms();
+  }
+  if (film && (film.t += dt) >= FILMS[film.id].duration) endFilm();
   musicTick();
   syncUI();
+  drawResultHero(timestamp);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ambient.prepare(width,height,dpr,sprites.pond);
   const layout = scene();
@@ -1306,7 +1502,13 @@ function frame(timestamp) {
       ctx.translate(cam.x,cam.y);ctx.scale(cam.zoom,cam.zoom);ctx.translate(-cam.x,-cam.y);
     }
     director.applyCamera(ctx,layout);
-  } else director.update(0,null);
+  } else {
+    director.update(0,null);
+    if (diveT >= 0 && diveT < DIVE.time) {
+      const pad = ambient.pad(), zoom = diveZoom(diveT);
+      ctx.translate(pad.x, pad.y); ctx.scale(zoom, zoom); ctx.translate(-pad.x, -pad.y);
+    }
+  }
   const duelBoss=game.stage==='boss'&&!game.eclipse&&game.boss?.phase!=='defeated'?game.boss:null;
   duel.update(running ? dt : 0,{boss:duelBoss,layout,clock,moving:moving(),img:sprites.royal});
   freeze(duel.takeFreeze());
@@ -1352,12 +1554,16 @@ function frame(timestamp) {
         drawBoss(ctx,proxy,layout,{clock,atlas:sprites.enemies,royal:sprites.royal,quiet:true});ctx.restore();
       }
     });
+  } else if (layout.pondStage && diveT >= 0 && diveT < DIVE.splash) {
+    // Zambullida: las ranas grandes del menú saltan y se alejan hasta su sitio en el nenúfar.
+    drawFrogTeam(ctx,diveLayout(diveT,layout),{clock,state:'menu',super:SUPER_DURATION-diveT},sprites.actions,sprites.guard);
   } else if (layout.pondStage) {
     drawFallen(layout);
     paintFrogAura(layout);
     drawPondActors(ctx,layout,frogActivity(),game.enemies,sprites,{
       reach:game.reach,reducedMotion:!moving(),frogOpacity:frogOpacity()
     });
+    if (diveT >= 0) drawDiveWater(ctx, diveT, ambient.pad());
   } else {
     if (game.state !== 'menu') {
       drawFallen(layout);
@@ -1374,6 +1580,9 @@ function frame(timestamp) {
   fx.draw(ctx, layout);
   ctx.restore();
   ctx.restore();
+  // Juncos y hojas en primer plano (por detrás de los botones), salvo en el Eclipse.
+  if (!game.eclipse && (game.state === 'menu' || game.stage === 'waves' || game.stage === 'boss'))
+    ambient.drawForeground(ctx, clock, { left: sprites.frontLeft, right: sprites.frontRight }, { calm: !moving(), zoom: diveT >= 0 ? diveZoom(diveT) : 1 });
   ambient.drawWeather(ctx, clock, !moving());
   if (game.eclipse) director.drawGrade(ctx, width, height);
   else duel.drawGrade(ctx, width, height);
@@ -1383,13 +1592,16 @@ function frame(timestamp) {
   drawDanger(layout);
   fx.drawFlash(ctx, width, height, !moving());
   if (iris > 0) drawIris(layout);
+  if (diveT >= 0) drawDiveVeil(ctx, diveT, width, height);
+  if (film) drawFilm(ctx, filmFrame(FILMS[film.id], film.t, { moving: moving() }), filmImages, { width, height, moving: moving() });
   freshTimers.clear();
   requestAnimationFrame(frame);
 }
 
 Object.defineProperty(window, 'charca', {
   configurable: false,
-  get: () => Object.freeze({ ...game.snapshot(), best, soundOn, audioStatus:soundState(), audioEffects:phoneAudio?.buffered.status ?? 'desktop', assetsLoaded: Object.keys(sprites) })
+  get: () => Object.freeze({ ...game.snapshot(), best, soundOn, audioStatus:soundState(), music:phoneAudio ? phoneAudio.requested : tracks.failed ? 'sintetizada' : tracks.playing?.key ?? null, audioEffects:phoneAudio?.buffered.status ?? 'desktop', assetsLoaded: Object.keys(sprites),
+    film: film ? { id: film.id, t: film.t } : filmPending ? { id: 'pending' } : null, filmImages: Object.keys(filmImages) })
 });
 phoneAudio?.setup();
 setSoundUI(); setDifficultyUI(); updateProfileUI(); syncUI(); requestAnimationFrame(frame);
