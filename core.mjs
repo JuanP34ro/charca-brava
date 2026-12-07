@@ -1,3 +1,6 @@
+import { Eclipse } from './eclipse.mjs';
+import { STRIKE_CONTACT, STRIKE_DURATION, STRIKE_BUFFER } from './sword-timing.mjs';
+
 export const WAVE_SECONDS = 12;
 export const ROUND_SECONDS = WAVE_SECONDS * 6;
 export const BOSS_SECONDS = 40;
@@ -31,6 +34,19 @@ export const BOSS_INTRO_SECONDS = 2.6;
 const BOSS_PHASES = Object.freeze({ intro: BOSS_INTRO_SECONDS, telegraph: 0.9, charge: 0.45, vulnerable: 1.5, recover: 0.6 });
 // Phase two: Don Zumbón telegraphs less and recovers faster, but stays fair.
 const BOSS_RAGE_PHASES = Object.freeze({ telegraph: 0.62, charge: 0.36, vulnerable: 1.25, recover: 0.45 });
+// First 30 active seconds only; after that the original spawning rules resume.
+const OPENING = Object.freeze([
+  [.25,'left','mosquito',2.55], [2.4,'right','mosquito',2.7], [4.5,'left','mosquito',2.8],
+  [6.45,'right','mosquito',2.85], [8.05,'right','mosquito',2.85], [9.4,'left','mosquito',2.85],
+  [10.55,'right','mosquito',2.85], [11.5,'left','mosquito',2.85],
+  [12.4,'left','beetle',3.65], [14.3,'right','mosquito'], [15.85,'right','mosquito'],
+  [17.45,'left','mosquito'], [18.9,'right','beetle'], [20.35,'left','mosquito'],
+  [21.75,'right','mosquito'], [23,'left','mosquito'],
+  [24.25,'right','wasp'], [25.7,'left','mosquito'], [26.9,'right','beetle'],
+  [27.9,'left','mosquito'], [29.1,'right','wasp']
+]);
+const OPENING_END = 30;
+const SIDES = ['left','right'];
 const otherSide = side => side === 'left' ? 'right' : 'left';
 
 /**
@@ -39,8 +55,12 @@ const otherSide = side => side === 'left' ? 'right' : 'left';
  * A seeded random function makes spawning deterministic for tests.
  */
 export class GameModel {
-  constructor({ random = Math.random, difficulty = 'normal' } = {}) {
+  constructor({ random = Math.random, difficulty = 'normal', timedWaves = false, finale = false, diveMoves = false, weightedDuel = false } = {}) {
     this.random = random;
+    this.timedWaves = timedWaves;
+    this.finale = finale;
+    this.diveMoves = diveMoves;
+    this.weightedDuel = weightedDuel;
     this.difficulty = 'normal';
     this.setDifficulty(difficulty);
     this.reset('menu');
@@ -83,6 +103,8 @@ export class GameModel {
     this.enemies = [];
     this.events = [];
     this.cooldowns = { left: 0, right: 0 };
+    this.clearStrikes();
+    this.openingIndex = 0;
     this.invulnerability = 0;
     this.spawnTimer = 0.9;
     this.serial = 0;
@@ -97,11 +119,70 @@ export class GameModel {
     this.upgradeTier = 0;
     this.upgradeOptions = [];
     this.boss = null;
+    this.eclipse = null;
+    this.eclipseShell = null;
+    this.eclipseStrike = null;
+    this.pendingBossCroak = null;
+    this.eclipseCheckpoint = null;
+    this.practice = false;
     this.bossElapsed = 0;
     this.bossDefeated = false;
     this.rank = '';
     this.medal = '';
     this.finishReason = '';
+  }
+
+  clearStrikes() {
+    this.strikes = { left: null, right: null };
+  }
+
+  strikeElapsed(side) {
+    const strike = this.strikes[side];
+    return strike && this.elapsed < strike.end - EPSILON ? Math.max(0, this.elapsed - strike.start) : null;
+  }
+
+  startStrike(side) {
+    this.strikes[side] = {
+      start: this.elapsed, contact: this.elapsed + STRIKE_CONTACT,
+      end: this.elapsed + STRIKE_DURATION, resolved: false, buffered: false
+    };
+    this.emit('windup', { side });
+  }
+
+  hasTimedStrike() {
+    return this.timedWaves && (this.stage==='waves' || (this.stage==='boss' && this.weightedDuel));
+  }
+
+  nextStrikeBoundary() {
+    if (!this.hasTimedStrike()) return Infinity;
+    const croak=this.pendingBossCroak===null?Infinity:this.pendingBossCroak-this.elapsed;
+    return Math.min(croak,...SIDES.map(side => {
+      const strike = this.strikes[side];
+      return !strike ? Infinity : (strike.resolved ? strike.end : strike.contact) - this.elapsed;
+    }));
+  }
+
+  resolveStrikes() {
+    if (!this.hasTimedStrike() || this.state !== 'playing') return;
+    if(this.pendingBossCroak!==null&&this.elapsed>=this.pendingBossCroak-EPSILON){
+      this.pendingBossCroak=null;
+      if(this.boss?.hp>0){this.hitBoss(5,true);if(this.boss?.hp<=0)this.defeatBoss();}
+      if(this.eclipse)return;
+    }
+    for (const side of SIDES) {
+      const strike = this.strikes[side];
+      if (!strike) continue;
+      if (!strike.resolved && this.elapsed >= strike.contact - EPSILON) {
+        strike.resolved = true;
+        this.emit('contact', { side });
+        this.resolveAttack(side, true);
+        if(this.eclipse)return;
+      }
+      if (this.elapsed >= strike.end - EPSILON) {
+        this.strikes[side] = null;
+        if (strike.buffered) this.startStrike(side);
+      }
+    }
   }
 
   get reach() {
@@ -161,6 +242,7 @@ export class GameModel {
 
   readyOn(side) {
     if (side !== 'left' && side !== 'right') return false;
+    if(this.eclipse) return this.eclipse.phase==='window' && (this.eclipse.move==='dive'?side==='left':this.eclipse.first!==side);
     return this.enemies.some(enemy => enemy.side === side && enemy.progress >= this.reach)
       || Boolean(this.boss && this.boss.hp > 0 && !this.boss.blocked && this.boss.phase === 'vulnerable' && this.boss.side === side);
   }
@@ -182,9 +264,9 @@ export class GameModel {
     return true;
   }
 
-  spawnEnemy(forcedType) {
-    let side = this.random() < 0.5 ? 'left' : 'right';
-    if (this.sameSideCount >= 2 && side === this.lastSide) side = otherSide(side);
+  spawnEnemy(forcedType, plannedSide, plannedTravel) {
+    let side = plannedSide || (this.random() < 0.5 ? 'left' : 'right');
+    if (!plannedSide && this.sameSideCount >= 2 && side === this.lastSide) side = otherSide(side);
     this.sameSideCount = side === this.lastSide ? this.sameSideCount + 1 : 1;
     this.lastSide = side;
     const roll = this.random();
@@ -194,7 +276,7 @@ export class GameModel {
     const travelSeconds = type === 'wasp' ? 2.4 - (this.wave - 3) * 0.09
       : (type === 'beetle' ? 4.5 : 3.8) - (this.wave - 1) * 0.18;
     const enemy = {
-      id: ++this.serial, side, type, progress: 0, speed: this.settings.speed / travelSeconds,
+      id: ++this.serial, side, type, progress: 0, speed: this.settings.speed / (plannedTravel || travelSeconds),
       hp: type === 'beetle' ? 2 : 1, maxHp: type === 'beetle' ? 2 : 1,
       phase: this.random() * Math.PI * 2, lane: (this.random() - 0.5) * 2,
       hitFlash: 0, warning: type === 'wasp' ? 0.65 : 0
@@ -208,11 +290,12 @@ export class GameModel {
   update(dt) {
     if (this.state !== 'playing' || !Number.isFinite(dt) || dt <= 0) return;
     let budget = Math.min(dt, 0.25);
+    if(this.eclipse){this.eclipse.update(budget,(type,data)=>this.eclipseEvent(type,data));return;}
     while (budget > EPSILON && this.state === 'playing') {
       const campaignLeft = this.stage === 'waves' ? this.wave * WAVE_SECONDS - this.elapsed : this.bossSeconds - this.bossElapsed;
       const phaseLeft = this.stage === 'boss' ? this.boss.phaseDuration - this.boss.phaseTime : Infinity;
       // Short physics slices keep grace periods and warnings fair on slow frames.
-      const step = Math.min(budget, 0.05, Math.max(0, campaignLeft), Math.max(0, phaseLeft));
+      const step = Math.min(budget, 0.05, Math.max(0, campaignLeft), Math.max(0, phaseLeft), Math.max(0, this.nextStrikeBoundary()));
       if (step > EPSILON) {
         this.elapsed += step;
         const intro = this.stage === 'boss' && this.boss.phase === 'intro';
@@ -226,6 +309,8 @@ export class GameModel {
         budget -= step;
       }
       if (this.state !== 'playing') break;
+      this.resolveStrikes();
+      if(this.eclipse)break;
       if (this.stage === 'waves' && this.elapsed >= this.wave * WAVE_SECONDS - EPSILON) {
         this.elapsed = this.wave * WAVE_SECONDS;
         this.time = Math.max(0, ROUND_SECONDS - this.elapsed);
@@ -236,6 +321,7 @@ export class GameModel {
             this.upgradeTier = this.wave === 3 ? 1 : 2;
             this.upgradeOptions = UPGRADES.filter(option => option.tier === this.upgradeTier);
             this.state = 'upgrade';
+            this.clearStrikes();
             this.emit('upgrade', { tier: this.upgradeTier, wave: this.wave, options: this.upgradeOptions.map(option => ({ ...option })) });
           } else this.emitWave();
         }
@@ -257,8 +343,14 @@ export class GameModel {
     this.cooldowns.left = Math.max(0, this.cooldowns.left - dt);
     this.cooldowns.right = Math.max(0, this.cooldowns.right - dt);
     this.invulnerability = Math.max(0, this.invulnerability - dt);
-    if (spawning) this.spawnTimer -= dt;
-    while (this.spawnTimer <= 0) {
+    const opening = this.timedWaves && this.stage === 'waves' && this.elapsed <= OPENING_END + EPSILON;
+    if (opening) {
+      while (this.openingIndex < OPENING.length && this.elapsed >= OPENING[this.openingIndex][0] - EPSILON) {
+        const [,side,type,travel] = OPENING[this.openingIndex++];
+        this.spawnEnemy(type,side,travel);
+      }
+    } else if (spawning) this.spawnTimer -= dt;
+    while (!opening && this.spawnTimer <= 0) {
       if (this.enemies.length < 12) this.spawnEnemy(this.stage === 'boss' ? 'mosquito' : undefined);
       const base = (this.stage === 'boss' ? (this.boss?.enraged ? 2.0 : 2.6)
         : [1.15, 1.03, 0.91, 0.79, 0.67, 0.56][this.wave - 1]) * this.settings.spawn;
@@ -292,12 +384,14 @@ export class GameModel {
     this.combo = 0;
     this.lives = Math.max(0, this.lives - 1);
     this.damageTaken++;
+    if (this.hasTimedStrike()) this.strikes[side] = null;
     this.emit('damage', { side, lives: this.lives, source, enemy: representation });
     if (this.lives <= 0) this.finish('lost', 'lives');
     return true;
   }
 
   beginBoss() {
+    this.clearStrikes();
     this.stage = 'boss';
     this.bossElapsed = 0;
     this.time = this.bossSeconds;
@@ -317,7 +411,7 @@ export class GameModel {
 
   emitBossPhase() {
     const { phase, side, phaseDuration, cycle, blocked } = this.boss;
-    this.emit('bossPhase', { phase, side, phaseDuration, cycle, blocked });
+    this.emit('bossPhase', { phase, side, phaseDuration, cycle, blocked, boss:{...this.boss} });
   }
 
   advanceBossPhase() {
@@ -343,18 +437,34 @@ export class GameModel {
     this.emitBossPhase();
   }
 
-  attack(side) {
+  attack(side, { buffer = true } = {}) {
     if ((side !== 'left' && side !== 'right') || this.state !== 'playing') return { accepted: false };
+    if (this.eclipse) return {accepted:this.eclipse.input(side,(type,data)=>this.eclipseEvent(type,data))};
     if (this.boss?.phase === 'intro') return { accepted: false, intro: true };
+    if (this.hasTimedStrike()) {
+      const current = this.strikes[side];
+      if (current) {
+        if (buffer && current.end - this.elapsed <= STRIKE_BUFFER + EPSILON) current.buffered = true;
+        return { accepted: false, buffered: current.buffered };
+      }
+      this.startStrike(side);
+      return { accepted: true, pending: true };
+    }
+    return this.resolveAttack(side);
+  }
+
+  resolveAttack(side, timed = false) {
     const targets = this.enemies.filter(enemy => enemy.side === side && enemy.progress >= this.reach);
     // A successful block closes this cycle without punishing an extra tap.
     if (!targets.length && this.boss && this.boss.side === side && this.boss.blocked) {
       return { accepted: false, guarded: true };
     }
-    if (this.cooldowns[side] > EPSILON) return { accepted: false, cooldown: true };
-    this.cooldowns[side] = [0.23, 0.21, 0.19][this.powerLevel - 1];
+    if (!timed) {
+      if (this.cooldowns[side] > EPSILON) return { accepted: false, cooldown: true };
+      this.cooldowns[side] = [0.23, 0.21, 0.19][this.powerLevel - 1];
+      this.emit('attack', { side });
+    }
     this.totalAttacks++;
-    this.emit('attack', { side });
     const bossReady = this.boss && this.boss.hp > 0 && !this.boss.blocked && this.boss.phase === 'vulnerable' && this.boss.side === side;
     if (!targets.length && !bossReady) {
       const previousCombo = this.combo;
@@ -381,7 +491,7 @@ export class GameModel {
       this.perfects += perfectCount;
       const points = this.awardPoints(40 * perfectCount * this.multiplier);
       this.addEnergy(10 * perfectCount);
-      this.emit('perfect', { side, count: perfectCount, points });
+      this.emit('perfect', { side, count: perfectCount, points, enemy: { ...targets.find(e => e.progress >= .82 && e.progress <= .96) ?? targets[0] } });
     }
     if (bossReady) this.hitBoss(this.damage, false);
     const count = targets.length + (bossReady ? 1 : 0);
@@ -431,30 +541,35 @@ export class GameModel {
     this.awardPoints(40 * actualDamage);
     this.emit('bossHit', {
       side: boss.side, damage: actualDamage, hp: boss.hp, maxHp: boss.maxHp,
-      phaseHits: boss.phaseHits, blocked: boss.blocked, superAttack
+      phaseHits: boss.phaseHits, blocked: boss.blocked, superAttack, boss:{...boss}
     });
     if (!boss.enraged && boss.hp > 0 && boss.hp <= boss.maxHp * BOSS_RAGE_RATIO) {
       // The current phase keeps its length; the faster rhythm starts with the next one.
       boss.enraged = true;
-      this.emit('bossRage', { hp: boss.hp, maxHp: boss.maxHp });
+      this.emit('bossRage', { hp: boss.hp, maxHp: boss.maxHp, boss:{...boss} });
     }
   }
 
   croak() {
-    if (this.state !== 'playing' || this.energy < MAX_ENERGY || this.boss?.phase === 'intro') return false;
+    if (this.eclipse || this.state !== 'playing' || this.energy < MAX_ENERGY || this.boss?.phase === 'intro') return false;
     this.energy = 0;
+    if (this.hasTimedStrike()) this.clearStrikes();
     this.superUses++;
     const victims = this.enemies.slice();
     this.emit('croak', { count: victims.length, bossDamage: this.boss && this.boss.hp > 0 ? 5 : 0 });
     for (const enemy of victims) { enemy.hp = 0; this.defeat(enemy, true); }
     this.enemies = [];
-    if (this.boss && this.boss.hp > 0) this.hitBoss(5, true);
+    if (this.boss && this.boss.hp > 0) {
+      if(this.weightedDuel) this.pendingBossCroak=this.elapsed+.19;
+      else this.hitBoss(5,true);
+    }
     if (this.boss && this.boss.hp <= 0) this.defeatBoss();
     return true;
   }
 
   defeatBoss() {
     if (!this.boss || this.bossDefeated || this.boss.hp > 0) return;
+    if(this.finale){this.beginEclipse();return;}
     this.bossDefeated = true;
     this.boss.phase = 'defeated';
     this.boss.phaseTime = 0;
@@ -465,16 +580,67 @@ export class GameModel {
     this.finish('won', 'boss');
   }
 
+  beginEclipse(story=true) {
+    this.eclipseShell=this.boss ? {...this.boss,hp:1,hitFlash:0} : null;
+    this.eclipseStrike=this.boss ? Object.fromEntries(SIDES.map(side=>[side,this.strikeElapsed(side)])) : null;
+    this.boss=null;this.pendingBossCroak=null;
+    this.stage='eclipse'; this.wave=6; this.time=0; this.enemies=[];
+    this.clearStrikes(); this.invulnerability=0; this.energy=0;
+    this.eclipse=new Eclipse(this.difficulty,story,this.diveMoves);
+    this.eclipseCheckpoint={
+      score:this.score,lives:Math.min(this.maxLives,Math.max(this.lives,this.eclipse.settings.hearts)),
+      shield:this.shield,combo:this.combo,maxCombo:this.maxCombo,damageTaken:this.damageTaken
+    };
+    this.emit(story?'eclipseStory':'eclipseReady', story?{cue:'fall'}:{});
+  }
+
+  playEclipsePreview() {
+    this.reset('playing');this.practice=true;this.beginEclipse();
+  }
+
+  skipEclipseStory() {
+    return this.state==='playing' && Boolean(this.eclipse?.open((type,data)=>this.eclipseEvent(type,data)));
+  }
+
+  retryEclipse() {
+    if(this.state!=='lost'||!this.eclipseCheckpoint)return false;
+    Object.assign(this,this.eclipseCheckpoint);
+    this.eclipse=new Eclipse(this.difficulty,false,this.diveMoves);
+    this.state='playing';this.finishReason='';this.bossDefeated=false;this.rank='';this.medal='';
+    this.emit('eclipseReady',{retry:true});
+    return true;
+  }
+
+  eclipseEvent(type,data={}) {
+    if(type==='eclipseReady') this.lives=this.eclipseCheckpoint.lives;
+    if(type==='eclipseCounter')this.awardPoints(230);
+    if(type==='eclipseMiss'){
+      if(this.shield>0){this.shield--;data.shielded=true;}
+      else {this.lives=Math.max(0,this.lives-1);this.damageTaken++;this.combo=0;}
+    }
+    this.emit(type,data);
+    if(type==='eclipseMiss'&&this.lives===0){this.finish('lost','eclipse');return false;}
+    if(type==='eclipseWon'){
+      this.bossDefeated=true;
+      this.awardPoints(1500);
+      this.emit('bossDefeated',{eclipse:true});
+      this.finish('won','eclipse');
+      return false;
+    }
+    return true;
+  }
+
   finish(outcome, reason = outcome === 'won' ? 'boss' : 'lives') {
     if (this.state !== 'playing') return;
     this.state = outcome;
+    this.clearStrikes();
     this.finishReason = reason;
     if (outcome === 'won') this.awardPoints(500 + this.lives * 100);
     this.rank = outcome !== 'won' ? 'C' : this.accuracy >= 0.9 && this.damageTaken <= 2 && this.perfects >= 8 ? 'S'
       : this.accuracy >= 0.75 && this.lives >= Math.min(3, this.maxLives - 1) ? 'A' : 'B';
     this.medal = { S: 'Corona del estanque', A: 'Espada de la charca', B: 'Guardián de nenúfar', C: 'Renacuajo valiente' }[this.rank];
     this.emit('finish', {
-      outcome, reason, score: this.score, kills: this.kills, combo: this.maxCombo,
+      outcome, reason, practice:this.practice, score: this.score, kills: this.kills, combo: this.maxCombo,
       lives: this.lives, accuracy: this.accuracy, rank: this.rank, medal: this.medal,
       perfects: this.perfects, bossDefeated: this.bossDefeated, perks: [...this.perks],
       shield: this.shield, totalAttacks: this.totalAttacks, superUses: this.superUses,
@@ -484,7 +650,7 @@ export class GameModel {
 
   snapshot() {
     return {
-      state: this.state, stage: this.stage, difficulty: this.difficulty, maxLives: this.maxLives,
+      state: this.state, stage: this.stage, eclipse:this.eclipse?.snapshot()??null, practice:this.practice, difficulty: this.difficulty, maxLives: this.maxLives,
       elapsed: this.elapsed, time: this.time,
       score: this.score, lives: this.lives, shield: this.shield, energy: this.energy,
       kills: this.kills, combo: this.combo, maxCombo: this.maxCombo, wave: this.wave,

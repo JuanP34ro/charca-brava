@@ -8,7 +8,8 @@
  * follow each torso and the actual feet, including the raised jump drawing.
  * Override priority: super > hurt on this side > stroke > evolution > idle.
  */
-import { drawTinted } from './fx.mjs';
+import { drawTinted } from './fx.mjs?v=blade-1';
+import { STRIKE_CONTACT, STRIKE_DURATION } from './sword-timing.mjs';
 
 export const ATTACK_DURATION = 0.52;
 export const HURT_DURATION = 0.60;
@@ -83,17 +84,21 @@ export function computeFrogPose(side, layout, activity = {}) {
   const menu = activity.state === 'menu';
   const level = clamp(finite(activity.powerLevel, 1), 1, 3);
   const strength = 1 + (level - 1) * 0.025;
-  const baseX = centreX + direction * size * 0.155;
-  const baseY = centreY + size * 0.28;
+  const ground = !menu ? layout.frogAnchors?.[side] : null;
+  const baseX = ground?.x ?? centreX + direction * size * 0.155;
+  const baseY = ground?.y ?? centreY + size * 0.28;
   // Keep the wide-screen menu's heads below its tagline; mobile keeps its size.
   const menuScale = 0.78 - 0.12 * smooth((viewportWidth - 600) / 360);
-  const intendedSize = size * (menu ? menuScale : 0.78) * strength;
+  const intendedSize = size * (menu ? menuScale : 0.78) * strength * (ground?.scale ?? 1);
   const edgeRoom = Math.min(baseX, viewportWidth - baseX) - 8;
   // .705 covers the strike's blade extent, including its lean and stretch.
   // A small responsive reduction preserves a visible 20px step on narrow screens.
-  const drawSize = menu ? intendedSize : Math.min(intendedSize, Math.max(1, (edgeRoom - 20) / 0.705));
+  // Portrait staging keeps enemies fully readable as they enter sword range.
+  // Reserve room beyond the tip; the grounded stroke is a pivot, not a long slide.
+  const approach = ground ? 28 : 20;
+  const drawSize = menu ? intendedSize : Math.min(intendedSize, Math.max(1, (edgeRoom - approach) / 0.705));
   const lungeDistance = Math.min(clamp(size * 0.115, 20, 40),
-    Math.max(0, edgeRoom - drawSize * 0.705));
+    Math.max(0, edgeRoom - drawSize * 0.705 - (ground ? 23 : 0)));
   const hopHeight = clamp(size * (menu ? 0.064 : 0.040), 8, menu ? 23 : 15);
   const breathing = Math.sin(clock * 3.2 + (right ? 1.2 : 0));
   let frame = FROG_FRAMES.guard;
@@ -103,6 +108,7 @@ export function computeFrogPose(side, layout, activity = {}) {
   let scaleY = 1 - breathing * 0.016;
   let shadowScale = 1;
   const attackRemaining = right ? activity.attackRight : activity.attackLeft;
+  const wavePhase = right ? activity.waveStrikeRight : activity.waveStrikeLeft;
   const hurtRemaining = right ? activity.hurtRight : activity.hurtLeft;
 
   if (finite(activity.super) > 0) {
@@ -132,9 +138,9 @@ export function computeFrogPose(side, layout, activity = {}) {
     lift = Math.sin(Math.PI * p) * 7;
     rotation = -direction * recoil * 0.12;
     scaleX = 1 - recoil * 0.035; scaleY = 1 + recoil * 0.03;
-  } else if (finite(attackRemaining) > 0) {
+  } else if (Number.isFinite(wavePhase) || finite(attackRemaining) > 0) {
     action = 'attack';
-    const stroke = attackPose(attackRemaining);
+    const stroke = Number.isFinite(wavePhase) ? waveStrokePose(wavePhase) : attackPose(attackRemaining);
     frame = stroke.frame;
     x += direction * stroke.lunge * lungeDistance;
     lift = stroke.lift * lungeDistance;
@@ -196,6 +202,65 @@ export function computeFrogPose(side, layout, activity = {}) {
   };
 }
 
+// Measured hand guard and tip within each source atlas cell (left-facing).
+const SWORD_MARKS = Object.freeze([
+  [[.326,.531],[.268,.181]],  // Guard
+  [[.392,.296],[.624,.054]],  // Raised
+  [[.318,.570],[.014,.546]],  // Contact
+  [[.363,.766],[.076,.897]]   // Follow-through
+]);
+
+export function waveStrokePose(phaseTime) {
+  // Resample only the stroke: menus, Supercroac and the boss keep their timings.
+  const keyframes = [[0,0],[.070,.064],[STRIKE_CONTACT,.140],[.151,.205],[.235,.325],[STRIKE_DURATION,ATTACK_DURATION]];
+  const t = clamp(phaseTime, 0, STRIKE_DURATION - 1e-6);
+  for (let i=1;i<keyframes.length;i++) {
+    const [ts,end] = keyframes[i];
+    if (t <= ts) {
+      const [prev,start] = keyframes[i-1];
+      return attackPose(ATTACK_DURATION - start - (end-start)*(t-prev)/(ts-prev));
+    }
+  }
+  return attackPose(0);
+}
+
+export function waveSword(side, layout, phaseTime = STRIKE_CONTACT, activity = {}) {
+  const prop = side === 'right' ? 'waveStrikeRight' : 'waveStrikeLeft';
+  const pose = computeFrogPose(side, layout, { ...activity, [prop]:phaseTime });
+  const marks = SWORD_MARKS[pose.frame];
+  if (!marks || pose.action !== 'attack') return null;
+  const c=Math.cos(pose.rotation), s=Math.sin(pose.rotation);
+  const world = ([u,v]) => {
+    const x=(u-pose.anchorX)*pose.drawSize*pose.mirror*pose.scaleX;
+    const y=(v-pose.anchorY)*pose.drawSize*pose.scaleY;
+    return {x:pose.x+x*c-y*s,y:pose.y+x*s+y*c};
+  };
+  return { hilt: world(marks[0]), tip: world(marks[1]) };
+}
+
+export function drawWaveBladeTrail(ctx, side, layout, phaseTime, activity = {}, calm = false) {
+  if (calm || !Number.isFinite(phaseTime) || phaseTime < .075 || phaseTime > .205) return;
+  const last = waveSword(side,layout,phaseTime,activity);
+  const behind = waveSword(side,layout,Math.max(0,phaseTime-.04),activity);
+  if (!last || !behind) return;
+  const fade = 1 - clamp((phaseTime-.135)/.07,0,1);
+  ctx.save();
+  ctx.globalAlpha *= fade*.52;
+  const midX=(behind.tip.x+last.tip.x)/2, midY=(behind.tip.y+last.tip.y)/2;
+  const outward = side === 'left' ? -1 : 1;
+  ctx.beginPath(); ctx.moveTo(behind.tip.x,behind.tip.y);
+  ctx.quadraticCurveTo(midX+outward*layout.size*.095,midY,last.tip.x,last.tip.y);
+  ctx.quadraticCurveTo((last.hilt.x+last.tip.x)/2, last.tip.y-2, last.hilt.x,last.hilt.y);
+  ctx.quadraticCurveTo(behind.hilt.x+outward*layout.size*.02,behind.hilt.y,behind.tip.x,behind.tip.y);
+  const g=ctx.createLinearGradient(last.hilt.x,last.hilt.y,last.tip.x,last.tip.y);
+  g.addColorStop(0,'rgba(136,210,210,.08)'); g.addColorStop(1,'rgba(234,251,255,.82)');
+  ctx.fillStyle=g;ctx.fill();
+  ctx.beginPath();ctx.moveTo(behind.tip.x,behind.tip.y);
+  ctx.quadraticCurveTo(midX+outward*layout.size*.095,midY,last.tip.x,last.tip.y);
+  ctx.strokeStyle='#e6fbff';ctx.lineWidth=1.6;ctx.stroke();
+  ctx.restore();
+}
+
 function imageSize(image) {
   if (!image || image.complete === false) return null;
   const width = finite(image.naturalWidth, finite(image.width));
@@ -204,27 +269,34 @@ function imageSize(image) {
 }
 
 /** Draw the atlas team; returns true when an atlas or fallback was drawn. */
-export function drawFrogTeam(ctx, layout, activity = {}, spriteSheet, fallbackSprite) {
+export function drawFrogTeam(ctx, layout, activity = {}, spriteSheet, fallbackSprite, layers = {}) {
   const dimensions = imageSize(spriteSheet);
   if (!dimensions) {
-    if (!imageSize(fallbackSprite)) return false;
+    if (layers.shadowsOnly || layers.side === 'right' || !imageSize(fallbackSprite)) return false;
     const size = Math.max(1, finite(layout.size, 240));
     const bob = Math.sin(finite(activity.clock) * 2.8) * 2;
     ctx.drawImage(fallbackSprite, layout.x - size / 2, layout.y - size / 2 + bob, size, size);
     return true;
   }
 
-  const poses = ['left', 'right'].map(side => computeFrogPose(side, layout, activity));
-  // Both shadows stay on the platform while their frog jumps above them.
-  ctx.save();
-  ctx.fillStyle = 'rgba(0,22,20,.25)';
-  for (const pose of poses) {
-    ctx.beginPath();
-    ctx.ellipse(pose.x, pose.baseY + 2, pose.drawSize * 0.215 * pose.shadowScale,
-      pose.drawSize * 0.043 * pose.shadowScale, 0, 0, TAU);
-    ctx.fill();
+  const poses = (layers.side ? [layers.side] : ['left','right']).map(side => computeFrogPose(side,layout,activity));
+  if (!layers.skipShadows) {
+    ctx.save();
+    for (const pose of poses) {
+      const grounded = Boolean(layout.frogAnchors?.[pose.side]);
+      const lift = grounded ? clamp(pose.lift/(pose.drawSize*.18),0,1) : 0;
+      const rx=pose.drawSize*.215, groundY=pose.baseY+(grounded?-1:2);
+      ctx.beginPath();
+      ctx.fillStyle=grounded ? 'rgba(2,17,19,.19)' : 'rgba(0,22,20,.25)';
+      ctx.ellipse(pose.x,groundY,rx*(grounded?1+lift*.2:pose.shadowScale),pose.drawSize*.045,0,0,TAU);ctx.fill();
+      if (grounded && lift<.72) {
+        ctx.beginPath();ctx.fillStyle=`rgba(0,14,12,${.23*(1-lift)})`;
+        ctx.ellipse(pose.x,groundY,rx*.83,pose.drawSize*.025,0,0,TAU);ctx.fill();
+      }
+    }
+    ctx.restore();
   }
-  ctx.restore();
+  if (layers.shadowsOnly) return true;
 
   const cellWidth = dimensions.width / 4;
   const cellHeight = dimensions.height / 2;

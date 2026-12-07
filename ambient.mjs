@@ -23,6 +23,9 @@ const WATER_BANDS = [
 /** Ambiente por fase: tinte, lluvia, tormenta y luciérnagas. */
 function mood(phase, wave, enraged) {
   if (phase === 'menu') return { tint: null, rain: 0, storm: false, flies: 22 };
+  if (phase === 'eclipse-calm') return { tint:'12,25,61',tintAlpha:.10,rain:0,storm:false,flies:8 };
+  if (phase === 'eclipse-storm') return { tint:'58,20,99',tintAlpha:.21,rain:30,storm:false,flies:7 };
+  if (phase === 'eclipse') return { tint:'28,30,69',tintAlpha:.16,rain:11,storm:false,flies:9 };
   if (phase === 'boss') return { tint: enraged ? '92,12,34' : '58,14,78', tintAlpha: enraged ? 0.24 : 0.2, rain: enraged ? 110 : 80, storm: true, flies: 8 };
   return [
     { tint: null, rain: 0, storm: false, flies: 20 },

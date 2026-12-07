@@ -8,11 +8,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Charca Brava">
-  <title>Charca Brava · Ranas en guardia</title>
+  <title>Charca Brava · Duelo de Don Zumbón</title>
   <link rel="icon" type="image/png" sizes="64x64" href="./assets/icons/favicon-64.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./style.css?v=adventure-6">
+  <link rel="stylesheet" href="./style.css?v=duelo-3">
   <link rel="preload" as="image" href="./assets/frog-actions-v2.png">
   <link rel="preload" as="image" href="./assets/enemies-v3.png">
 </head>
@@ -52,6 +52,7 @@
         </div>
         <p id="difficulty-note" class="difficulty-note">5 vidas · ritmo clásico · 6 oleadas + jefe final</p>
         <button id="start-button" class="primary-button start-button" type="button">JUGAR</button>
+        <button id="practice-eclipse" class="text-button" type="button" hidden>PROBAR EL COMBATE FINAL</button>
         <p class="menu-instruction">Espadazos, mejoras y un supercroac legendario.</p>
         <div class="desktop-keys" id="mode-note"><kbd>A</kbd><kbd>D</kbd><span>Espadas</span><kbd>ESPACIO</kbd><span>Supercroac</span></div>
         <div class="menu-links"><button id="help-button" type="button">Cómo jugar</button><button id="medals-button" type="button">Tus medallas <span id="medals-count">0/6</span></button></div>
@@ -71,9 +72,20 @@
       </div>
       <div class="power-row"><span id="power-value">Ranitas de barrio</span><span class="combo-badge">RACHA <strong id="combo-value">0</strong><b id="multiplier-value">×1</b></span></div>
       <div id="wave-track" class="wave-track" aria-label="Progreso de la aventura"><i data-wave="1"></i><i data-wave="2"></i><i data-wave="3"></i><i data-wave="4"></i><i data-wave="5"></i><i data-wave="6"></i><span class="boss-node" aria-hidden="true">♛</span></div>
+      <div id="arena-note" class="arena-note" role="status" aria-live="polite"></div>
     </header>
 
     <section id="boss-hud" class="boss-hud" aria-label="Vida de Don Zumbón" hidden><div class="boss-headline"><strong>DON ZUMBÓN</strong><span id="boss-health-text">32 / 32</span></div><div class="boss-health-track"><div id="boss-health-ghost"></div><div id="boss-health-fill"></div></div><p id="boss-instruction">Espera al destello dorado.</p></section>
+    <section id="eclipse-hud" class="eclipse-hud" aria-label="Estado del combate final" hidden>
+      <div class="eclipse-head"><strong>DON ZUMBÓN</strong><span>LA ÚLTIMA DEFENSA</span></div>
+      <div class="eclipse-life" aria-hidden="true"><i id="eclipse-life"></i></div>
+      <p id="eclipse-line" aria-live="polite"></p>
+      <div class="eclipse-window" aria-hidden="true"><i id="eclipse-window"></i></div>
+    </section>
+    <div class="eclipse-story-controls">
+      <button id="eclipse-pause" type="button" aria-label="Pausar escena" hidden>Ⅱ</button>
+      <button id="skip-eclipse" type="button" hidden>Pasar escena</button>
+    </div>
     <div id="chapter-banner" class="chapter-banner" aria-live="polite"><span id="chapter-kicker"></span><strong id="chapter-title"></strong></div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <div id="perk-strip" class="perk-strip" aria-label="Mejoras activas"></div>
@@ -82,7 +94,7 @@
     <nav id="controls" class="controls" aria-label="Controles del juego">
       <button id="attack-left" class="attack-button attack-left" type="button" aria-label="Atacar por la izquierda">
         <svg viewBox="0 0 32 32" aria-hidden="true" fill="none"><path d="m7 4 3 1 14 14-5 5L5 10 4 7l3-3Z" fill="#effedb"/><path d="m17 24 7-7m-2 7 6 6m-2-2 3-3" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-        <span><small>IZQUIERDA</small><strong>ESPADA</strong></span><kbd>A</kbd>
+        <span><small id="edge-left">IZQUIERDA</small><strong>ESPADA</strong></span><kbd>A</kbd>
       </button>
       <button id="croak-button" class="croak-button" type="button" aria-label="Usar supercroac cuando esté cargado" aria-disabled="true">
         <span class="croak-rings" aria-hidden="true"><i></i><i></i></span>
@@ -93,7 +105,7 @@
       </button>
       <button id="attack-right" class="attack-button attack-right" type="button" aria-label="Atacar por la derecha">
         <svg viewBox="0 0 32 32" aria-hidden="true" fill="none"><path d="m25 4-3 1L8 19l5 5 14-14 1-3-3-3Z" fill="#effedb"/><path d="m15 24-7-7m2 7-6 6m2-2-3-3" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-        <span><small>DERECHA</small><strong>ESPADA</strong></span><kbd>D</kbd>
+        <span><small id="edge-right">DERECHA</small><strong>ESPADA</strong></span><kbd>D</kbd>
       </button>
     </nav>
 
@@ -146,6 +158,6 @@
     </section>
     <noscript>Activa JavaScript en el navegador para jugar a Charca Brava.</noscript>
   </main>
-  <script type="module" src="./game.mjs?v=adventure-6"></script>
+  <script type="module" src="./game.mjs?v=duelo-6"></script>
 </body>
 </html>

@@ -2,6 +2,31 @@
 
 Un juego de defensa con dos ranas, espadas, seis oleadas, mejoras y el jefe final Don Zumbón. Funciona con controles táctiles o teclado y guarda récords y medallas en el navegador.
 
+## Duelo de Don Zumbón
+
+Esta rama contiene la versión revisada de Charca Brava: seis oleadas, primer duelo, transformación de Solar y Lunar y batalla del Eclipse.
+
+- En el primer duelo, el ataque cuenta cuando la hoja llega al caparazón.
+- En el picado, toca **Solar** al destello dorado. Para devolver la onda, toca **ambas espadas**, una tras otra.
+- Si pierdes en el Eclipse, puedes reintentar sin repetir la escena.
+- El audio del juego está preparado para iPhone. Usa el botón del altavoz para activarlo y probarlo.
+
+Para jugar desde el código, sirve la raíz con `python3 -m http.server 8000` y abre `http://localhost:8000`. Añade `?prueba=final` para activar una prueba del combate final que no guarda récords ni medallas. Para verificar el código: `node --test tests/*.mjs`.
+
+## Novedades: Don Zumbón épico
+
+Solo presentación: las reglas, los tiempos y las pruebas del duelo no cambian.
+
+- **Primer duelo** (`duel-fx.mjs`): Don Zumbón se agacha y se echa atrás antes de embestir, con los ojos y el cuerno encendidos. Al embestir deja una estela de siluetas, líneas de velocidad y agua levantada. Choca contra la espada con un destello, y la hoja rechina contra la armadura mientras empuja. Cada golpe lo hace retroceder con un muelle: destello blanco, chispas y escamas de caparazón. Al bloquearlo se marea con estrellas, y en la fase 2 ruge, echa vapor y se tiñe de rojo. El último golpe estalla en luz antes de la transformación.
+- **Eclipse** (`boss-fx.mjs`): el cielo tiene un eclipse con corona, rayos de luz y reflejo en el agua. Hay cámara dinámica (anticipación, golpe y temblor), luz de contorno, alas con estela y destellos en el cuerno. Las ondas reúnen energía antes de salir. Los contraataques muestran tajos en cruz, chispas y escombros, y los fallos, salpicaduras. La escena de la transformación tiene rótulos de cine («FORMA ECLIPSE», «SOLAR Y LUNAR») y columnas de luz.
+- **Golpe final**: cámara lenta solo cuando ya no hay nada que pulsar. Don Zumbón brilla, estalla en luz, cae al agua y la corona vuela hasta Solar y Lunar mientras amanece.
+- Con «Reducir movimiento» activado no hay temblores, retrocesos ni estelas, y los destellos son suaves.
+- **Colocación en Safari (iPhone):** Safari deja unos 660-750 px de alto, así que el duelo usa allí el HUD compacto. Don Zumbón queda siempre entero en pantalla y por debajo de su panel, y salta en arco sobre la espada en vez de quedarse encima de la rana. En el Eclipse, el zoom nunca recorta las alas.
+- **Las ranas atacan a Don Zumbón:** en el Eclipse, Solar y Lunar ya no se lanzan estocadas de lado la una a la otra. Sus dibujos (`solar-poses-up.webp` y `lunar-poses-up.webp`: guardia, preparación, estocada y recuperación) miran y apuntan hacia arriba, a Don Zumbón; en «¡Espadas cruzadas!» las dos estocadas suben y se cruzan por encima de sus cabezas. La esfera de energía baja hasta ese cruce y sale devuelta hacia el jefe. El primer espadazo lanza su hilo de luz hacia la esfera, y Solar recibe el picado con la espada hacia arriba. Lo comprueba `tests/apuntan-al-jefe.test.mjs`.
+- **La historia de la transformación:** tras «¡VICTORIA!», la corona sigue brillando y Don Zumbón renace en Forma Eclipse. Las ranas se asustan y la onda del eclipse las derriba: quedan tumbadas de espaldas y a oscuras, y Don Zumbón se funde en la noche («TODO PARECE PERDIDO…»). Entonces el sol y la luna salen del eclipse («PERO EL UNIVERSO NO LAS ABANDONA»): las ranas se ponen de rodillas, apoyadas en la espada, y miran la luz. El sol y la luna lanzan un rayo a cada una, la luz las eleva, teñidas de oro y de azul, y se transforman en Solar y Lunar. Cada momento tiene su dibujo (`frog-fallen.webp`, `frog-kneel.webp` y `frog-ascend.webp`). Los rótulos se encogen para caber en pantallas estrechas. Lo comprueba `tests/historia-eclipse.test.mjs`. Los dibujos, sus prompts y cómo se montan están en `docs/DIBUJOS.md` (`python3 tools/montar_poses.py CARPETA`).
+- Los módulos del duelo que cambian llevan versión (`?v=duelo-5`) en todos los `import`, para que Safari no mezcle archivos viejos y nuevos tras una actualización.
+- **Rendimiento en iPhone**: sin `shadowBlur` ni filtros. Las siluetas y contornos se calculan una sola vez a baja resolución, y la viñeta de los duelos es una capa CSS que compone la GPU.
+
 ## Novedades (versión 6): espectáculo
 
 - **Entrada de cine de Don Zumbón**: franjas de cine, la interfaz se aparta, la cámara se acerca, cae un relámpago y el jefe se desploma desde el cielo con onda expansiva antes de que empiece el duelo. Durante la entrada no puede atacar ni recibir golpes, y el reloj del duelo no corre.
@@ -75,6 +100,7 @@ Sigue siendo un juego web: el acceso no lo convierte en una aplicación nativa. 
 - `game.mjs`: controles, sonido y coordinación de la pantalla.
 - `core.mjs`: reglas, oleadas, mejoras y jefe final.
 - `frog-animation.mjs` y `combat-visuals.mjs`: animaciones y dibujo de personajes.
+- `duel-fx.mjs` y `boss-fx.mjs`: dirección visual del primer duelo y del Eclipse (cámara, poses, luces y partículas).
 - `fx.mjs`: efectos (partículas, tajos, impactos, ondas, textos flotantes y destellos).
 - `ambient.mjs`: escenario vivo (agua, luna, niebla, peces, luciérnagas, lluvia y tormenta).
 - `music.mjs`: música generada en tiempo real con Web Audio.

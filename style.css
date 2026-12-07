@@ -392,3 +392,111 @@ body[data-state="lost"] .result-art{animation:art-pop .5s .15s cubic-bezier(.2,1
 body[data-hint-croak="true"] .control-hint{opacity:0}
 .attack-button[data-hint="true"]::after{top:-40px}
 .attack-button{position:relative}
+
+/* Primera pasada: el nenúfar y los dos carriles quedan libres de carteles. */
+.arena-note{display:none}
+body[data-state="playing"][data-stage="waves"] .arena-note.has-note{
+  display:block;margin-top:8px;text-align:center;padding:1px 5px;
+  color:#cbedde;font-size:.73rem;font-weight:650;line-height:1.15;
+  text-shadow:0 1px 8px #081320;letter-spacing:.015em
+}
+body[data-stage="waves"] :is(.chapter-banner,.toast,.control-hint){display:none}
+body[data-stage="waves"] .hud .power-row{opacity:.83}
+body[data-stage="waves"] .wave-track{margin-top:7px;opacity:.76}
+body[data-stage="waves"] .controls .attack-button{
+  min-height:74px;border-radius:20px;
+  background:linear-gradient(164deg,rgba(28,66,61,.96),rgba(9,30,38,.96));
+  border-color:#6faaa471;border-bottom-color:#122f38;
+  box-shadow:0 7px 17px #020e1a90,inset 0 1px 0 #e7fff024
+}
+body[data-stage="waves"] .controls .attack-button[data-ready="true"]{
+  border-color:#c3df96;box-shadow:0 0 15px #b5e79342,inset 0 0 15px #acd77f25;
+  background:linear-gradient(162deg,#48765a,#163c3b)
+}
+body[data-stage="waves"] .controls .attack-button[data-perfect="true"]{
+  border-color:#a1fff1;box-shadow:0 0 18px #65e9ce55,inset 0 0 12px #80f3e845;
+  background:linear-gradient(162deg,#327e73,#19424c)
+}
+body[data-stage="waves"] .controls .attack-button[data-ready="true"] small{color:#edffb7}
+body[data-stage="waves"] .controls .attack-button[data-perfect="true"] small{color:#cafff2}
+body[data-stage="waves"] .controls .attack-button.is-pressed{transform:translateY(2px) scale(.978)}
+body[data-stage="waves"] .controls .croak-button{min-height:86px}
+body[data-stage="waves"] .perk-strip{pointer-events:none;opacity:.85}
+@media(max-width:480px){
+  body[data-stage="waves"] .controls{left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));grid-template-columns:1fr clamp(66px,21vw,84px) 1fr;gap:7px}
+  body[data-stage="waves"] .controls .attack-button{min-height:66px;gap:5px}
+  body[data-stage="waves"] .controls .attack-button svg{width:24px;height:24px;flex-shrink:0}
+  body[data-stage="waves"] .controls .attack-button small{font-size:.54rem;letter-spacing:.045em}
+  body[data-stage="waves"] .controls .attack-button strong{font-size:.69rem}
+  body[data-stage="waves"] .controls .croak-button{min-height:76px;border-radius:20px}
+  body[data-stage="waves"] .controls .croak-button strong{font-size:clamp(.43rem,1.8vw,.58rem)}
+  body[data-stage="waves"] .perk-strip{bottom:calc(103px + var(--safe-bottom))}
+}
+@media(max-height:500px) and (orientation:landscape){
+  body[data-state="playing"][data-stage="waves"] .arena-note.has-note{margin-top:3px;font-size:.66rem}
+  body[data-stage="waves"] .controls .attack-button{min-height:54px}
+  body[data-stage="waves"] .controls .croak-button{min-height:65px}
+  body[data-stage="waves"] .perk-strip{bottom:calc(79px + var(--safe-bottom))}
+}
+
+/* Quiet feedback on the existing speaker; never put an audio dialog over the arena. */
+.sound-toggle:is([data-audio="starting"],[data-audio="blocked"])::after{
+  content:"";position:absolute;right:6px;top:6px;width:7px;height:7px;
+  border-radius:50%;background:#ffcb78;box-shadow:0 0 0 2px #122330
+}
+
+/* Finale: all prompts stay in the HUD or on the physical controls. */
+#practice-eclipse{color:#fff3be}
+.eclipse-story-controls{position:absolute;z-index:32;right:max(12px,env(safe-area-inset-right));bottom:calc(10px + var(--safe-bottom));display:flex;gap:8px;align-items:center}
+.eclipse-story-controls button{border:1px solid #496276;border-radius:12px;background:#102433;color:#e3f0f8;font:inherit;font-size:.81rem;padding:0 12px;min-height:44px}
+.eclipse-hud{position:absolute;z-index:20;top:calc(113px + var(--safe-top));left:50%;width:min(380px,calc(100% - 32px));transform:translateX(-50%);padding:9px 13px 10px;border:1px solid #5b536d;border-radius:14px;background:#142345ee;color:#fff4d8}
+.eclipse-head{display:flex;align-items:center;justify-content:space-between;font-size:.77rem;letter-spacing:.06em;gap:7px}
+.eclipse-head span{font-size:.64rem;color:#ddcafa}
+.eclipse-life,.eclipse-window{height:5px;border-radius:10px;background:#080e1d;overflow:hidden;margin-top:6px}
+.eclipse-life i,.eclipse-window i{display:block;height:100%;width:0}
+.eclipse-life i{background:linear-gradient(90deg,#9142bd,#ffc0f2);transition:width .34s}
+.eclipse-window i{background:linear-gradient(90deg,#ecb858,#fff1b7)}
+.eclipse-hud p{margin:5px 0 0;font-size:.81rem;min-height:1.26em;font-weight:650}
+body[data-eclipse-phase="window"] .eclipse-hud{border-color:#f4d18a;box-shadow:0 0 13px #dca24751}
+body[data-stage="eclipse"] :is(.wave-track,.power-row,.perk-strip,.chapter-banner,.toast){display:none!important}
+body[data-stage="eclipse"][data-cinema="true"] #controls{visibility:hidden}
+body[data-stage="eclipse"] #controls{grid-template-columns:1fr 1fr}
+body[data-stage="eclipse"] .attack-button{min-height:64px}
+body[data-stage="eclipse"] .attack-left small{color:#ffcf80}
+body[data-stage="eclipse"] .attack-right small{color:#a1eaff}
+body[data-eclipse-phase="window"] .attack-button[data-ready="true"]{border-color:#f8ce78;background:#35433e;box-shadow:0 0 12px #ffd37666}
+body[data-eclipse-phase="window"] .attack-button[data-primed="true"]{border-color:#80dccb;background:#174945}
+@media(min-height:675px){.eclipse-hud{top:calc(128px + var(--safe-top))}}
+@media(max-height:500px) and (orientation:landscape){.eclipse-hud{width:205px;left:auto;right:12px;top:108px;transform:none}.eclipse-hud p{font-size:.73rem}}
+@media(prefers-reduced-motion:reduce){.eclipse-life i{transition:none}}
+
+/* Keep the gold cue at a fixed size, separate from the airborne silhouette. */
+@media(orientation:portrait){
+  body[data-stage="eclipse"] .eclipse-hud{
+    top:calc(101px + var(--safe-top));padding:8px 11px 8px;
+    width:min(340px,calc(100% - 32px));background:#0d1832ee
+  }
+  body[data-stage="eclipse"] .eclipse-head{line-height:1.04}
+  body[data-stage="eclipse"] .eclipse-hud p{margin-top:4px;line-height:1.2}
+  body[data-stage="eclipse"] .eclipse-life{height:4px;margin-top:5px}
+  body[data-stage="eclipse"] .eclipse-window{height:4px;margin-top:4px}
+}
+body[data-eclipse-phase="window"] .eclipse-hud p{color:#fff3bc}
+/* Golpe final del Eclipse: la victoria espera a que caiga Don Zumbón y la corona se pose. */
+body[data-stage="eclipse"][data-state="won"] #result-screen{animation:result-reveal .6s 3s both}
+@media(prefers-reduced-motion:reduce){body[data-stage="eclipse"][data-state="won"] #result-screen{animation:result-reveal .35s 1.2s both}}
+/* Al terminar la presentación del jefe, el título se va rápido para no pisar «¡EN GUARDIA!». */
+body[data-stage="boss"] .chapter-banner:not(.show){transition-duration:.08s}
+/* Viñeta de los duelos con Don Zumbón: en CSS para que la componga la GPU (antes se pintaba en el lienzo). */
+.scene-vignette::before{content:"";position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse 80% 75% at 50% 45%,transparent 45%,rgba(4,2,16,.62) 100%);transition:opacity .6s}
+body[data-boss-grade="duel"] .scene-vignette::before{opacity:.6}
+body[data-boss-grade="rage"] .scene-vignette::before{opacity:.85}
+body[data-boss-grade="eclipse"] .scene-vignette::before{opacity:.85}
+body[data-boss-grade="dawn"] .scene-vignette::before{opacity:.35;transition-duration:2s}
+/* Safari en iPhone deja ~660-750 px de alto: el duelo usa el HUD compacto para que Don Zumbón quepa entero. */
+@media(min-height:651px) and (max-height:780px) and (orientation:portrait){
+  body[data-stage="boss"] .power-row,body[data-stage="boss"] .wave-track{display:none}
+  .boss-hud{top:calc(112px + var(--safe-top))}
+  body[data-stage="boss"] .chapter-banner{display:none}
+  body[data-stage="boss"] .toast{top:auto;bottom:calc(190px + var(--safe-bottom));font-size:.75rem}
+}
