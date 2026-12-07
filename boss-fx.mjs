@@ -11,7 +11,7 @@
  * texturas precalculadas y mezcla aditiva, y las siluetas se calculan una vez.
  */
 import { glowSprite } from './fx.mjs?v=blade-1';
-import { crossPlan, forecastSolar } from './duel-actors.mjs';
+import { crossPlan, forecastSolar } from './duel-actors.mjs?v=duelo-5';
 
 const TAU = Math.PI * 2;
 const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
@@ -744,8 +744,14 @@ export class BossDirector {
     ctx.restore();
     // Rótulos en el agua de abajo, que estaba vacía.
     const y = Math.min(layout.height * 0.8, g.pad.y + g.pad.ry + (layout.height - g.pad.y - g.pad.ry) * 0.42);
-    titleCard(ctx, layout.width / 2, y, 'DON ZUMBÓN', 'FORMA ECLIPSE', ['#f3d7ff', '#b678ff'], ease((t - 3.45) / 0.45) * (1 - ease((t - 5.2) / 0.5)), size);
-    titleCard(ctx, layout.width / 2, y, '¡LAS SÚPER RANAS!', 'SOLAR Y LUNAR', ['#fff2c4', '#7fe6ff'], ease((t - 9.45) / 0.45) * (1 - ease((t - 10.75) / 0.35)), size);
+    // La historia contada en seis rótulos, sin pisarse: victoria, duda, renacer, derrota, ayuda y transformación.
+    const card = (a, b, k, title, colors) => titleCard(ctx, layout.width / 2, y, k, title, colors, ease((t - a) / 0.4) * (1 - ease((t - b) / 0.35)), size, layout.width);
+    card(0.35, 1.75, 'DON ZUMBÓN HA CAÍDO', '¡VICTORIA!', ['#fff6c8', '#9ff07a']);
+    card(2.15, 3.05, 'PERO SU CORONA SIGUE BRILLANDO', '…¿O NO?', ['#f3d7ff', '#c08cff']);
+    card(3.45, 5.2, 'DON ZUMBÓN RENACE MÁS FUERTE', 'FORMA ECLIPSE', ['#f3d7ff', '#b678ff']);
+    card(5.75, 7.7, 'LA ONDA DEL ECLIPSE LAS DERRIBA', 'TODO PARECE PERDIDO…', ['#d9e2ff', '#7d8bc4']);
+    card(8.0, 9.2, 'PERO EL UNIVERSO NO LAS ABANDONA', 'EL SOL Y LA LUNA', ['#fff2c4', '#9fe8ff']);
+    card(9.45, 10.75, 'LA LUZ LAS TRANSFORMA', 'SOLAR Y LUNAR', ['#fff2c4', '#7fe6ff']);
   }
 
   /** Dibuja el jefe vencido: tiembla al rojo blanco, estalla y cae al agua; la corona vuela. */
@@ -841,16 +847,24 @@ function crescent(ctx, x, y, r, a0, a1, thick, color) {
 }
 
 /** Rótulo de cine: antetítulo pequeño y título grande con degradado. */
-function titleCard(ctx, x, y, kicker, title, [top, bottom], alpha, size) {
+function titleCard(ctx, x, y, kicker, title, [top, bottom], alpha, size, room = Infinity) {
   if (alpha <= 0.01) return;
-  const big = Math.round(Math.min(44, size * 0.15)), small = Math.round(big * 0.36);
+  let big = Math.round(Math.min(44, size * 0.15)), small = Math.round(big * 0.36);
+  const fit = Math.min(room * 0.92, 560);
   ctx.save();
   ctx.globalAlpha = clamp(alpha);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   const rise = (1 - clamp(alpha)) * 10;
+  // Los rótulos largos se encogen hasta caber en pantallas estrechas.
+  ctx.font = `900 ${big}px ui-rounded, "Avenir Next", system-ui, sans-serif`;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0.04em';
+  const wide = ctx.measureText(title).width;
+  if (wide > fit) big = Math.max(16, Math.floor(big * fit / wide));
   ctx.font = `800 ${small}px ui-rounded, "Avenir Next", system-ui, sans-serif`;
-  ctx.fillStyle = 'rgba(255,240,215,.9)';
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0.3em';
+  const kw = ctx.measureText(kicker).width;
+  if (kw > fit) { small = Math.max(8, Math.floor(small * fit / kw)); ctx.font = `800 ${small}px ui-rounded, "Avenir Next", system-ui, sans-serif`; }
+  ctx.fillStyle = 'rgba(255,240,215,.9)';
   ctx.fillText(kicker, x, y - big * 0.85 + rise);
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0.04em';
   ctx.font = `900 ${big}px ui-rounded, "Avenir Next", system-ui, sans-serif`;

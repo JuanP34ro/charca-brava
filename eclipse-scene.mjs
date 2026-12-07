@@ -1,8 +1,9 @@
-import { GOLD, playerPose, duelPosePoints, bladeIntersection, crossPlan, divePose, paintFrogSprite, paintDiveSprite, bladeStreak, headAim } from './duel-actors.mjs';
+import { GOLD, playerPose, duelPosePoints, bladeIntersection, crossPlan, divePose, paintFrogSprite, paintDiveSprite, bladeStreak, headAim } from './duel-actors.mjs?v=duelo-5';
 import { DIVE_RIG } from './duel-rig.mjs';
-import { drawGlow as glowUnsafe } from './fx.mjs?v=blade-1';
+import { drawGlow as glowUnsafe, drawTinted } from './fx.mjs?v=blade-1';
+import { computeFrogPose } from './frog-animation.mjs?v=pond-1';
 import { eclipseGeometry, eclipseShot, clamp, ease, mix, quad, point } from './eclipse-shots.mjs';
-import { silhouette, starLines, COLORS } from './boss-fx.mjs';
+import { silhouette, starLines, COLORS } from './boss-fx.mjs?v=duelo-5';
 export { eclipseGeometry, eclipseShot };
 
 function drawGlow(ctx,...args){ctx.save();glowUnsafe(ctx,...args);ctx.restore();}
@@ -80,19 +81,6 @@ function weightedPad(ctx,l,g,shot,cache){
       ellipse(ctx,x,y,1.3,1.8,rgba('193,247,233',.67*(1-k)));
     });
   }
-}
-function drawSword(ctx,anchor,size,angle,i,alpha) {
-  if(alpha<.005)return;
-  const color=i?'#9ae6ff':'#f4c38b';
-  ctx.save();ctx.globalAlpha*=alpha;ctx.translate(anchor.x,anchor.y);ctx.rotate(angle);
-  const grad=ctx.createLinearGradient(-size*.10,0,size*.1,0);
-  grad.addColorStop(0,'#506c80');grad.addColorStop(.51,'#f1ffff');grad.addColorStop(1,'#7899ae');
-  ctx.fillStyle=grad;
-  path(ctx,[[0,0],[-size*.087,-size*.58],[0,-size*.77],[size*.087,-size*.58]]);ctx.fill();
-  ctx.fillStyle=color;ctx.fillRect(-size*.15,-size*.77,size*.30,size*.049);
-  ctx.fillStyle='#59474d';ctx.fillRect(-size*.031,-size*.89,size*.062,size*.13);
-  ellipse(ctx,0,-size*.88,size*.052,size*.047,color);
-  ctx.restore();
 }
 function crownInWater(ctx,sprites,g,s,clock,moving){
   if(!s.story||s.t<2||s.t>3.42)return;
@@ -204,13 +192,14 @@ function shellShadow(ctx,s,g) {
   if(s.shell.alpha<.01)return;
   contactShadow(ctx,s.shell.x,mix(s.shell.y+g.size*.19,g.fall.y,.55),g.size*.25,g.size*.045,.70*s.shell.alpha);
 }
-function starLanes(ctx,g,l,s,moving) {
+function starLanes(ctx,g,l,s,moving,frogs={}) {
   if(!s.story||s.t<7.95||s.t>10.42)return;
   const t=s.t;
   const form=ease((t-7.94)/.43), dive=ease((t-8.42)/.92);
   const vanish=1-ease((t-9.78)/.54);
   [g.left,g.right].forEach((a,i)=>{
-    const color=hues[i], blade={x:a.x,y:a.y-g.size*.22};
+    const color=hues[i], frog=frogs[i?'right':'left'];
+    const blade=frog?frog.chest:{x:a.x,y:a.y-g.size*.22};
     const nodes=STAR_ROWS[i].map(([nx,ny],k)=>{
       const p={x:g.x+(nx-.5)*Math.min(g.size*1.78,l.width*.86),y:g.pad.y-(.62-ny)*g.size*1.34};
       return quad(p,{x:mix(p.x,blade.x,.55)+(i?21:-21),y:blade.y-30},blade,
@@ -228,6 +217,97 @@ function starLanes(ctx,g,l,s,moving) {
       if(moving)ribbon(ctx,nodes[0],{x:blade.x+(i?18:-18),y:blade.y-42},blade,color,3.8,Math.sin(f*Math.PI)*.72);
     }
   });
+}
+/** Historia del Eclipse (segundos): la onda derriba a las ranas, quedan tumbadas a oscuras,
+ *  el sol y la luna del eclipse les mandan su luz, las levantan y se transforman en Solar y Lunar. */
+export const STORY_BEATS=Object.freeze({knock:4.85,landed:5.42,call:7.95,lift:8.45,transform:9.24});
+const ACTION_ANCHOR={5:[.545,.800],6:[.485,.907]};
+export function plainFrogPose(side,l,g,t,moving){
+  const B=STORY_BEATS;
+  if(t<B.knock||t>B.transform+.45)return null;
+  const base=computeFrogPose(side,l,{clock:0});
+  const out=side==='left'?-1:1, size=g.size, S=base.drawSize;
+  const q=clamp((t-B.knock)/(B.landed-B.knock));
+  const knock=ease(q), rise=ease((t-B.lift)/(B.transform-B.lift));
+  const lying=knock*(1-rise);
+  // Vuelo en arco hacia fuera, con rebote al caer; reducir movimiento lo quita.
+  const arc=moving?Math.sin(q*Math.PI)*size*.13:0;
+  const bounce=moving&&t>B.landed?Math.abs(Math.sin((t-B.landed)*12))*Math.exp(-(t-B.landed)*7)*size*.035:0;
+  // La onda las tumba de espaldas, con la cabeza hacia fuera (lejos del golpe), panza arriba.
+  const rot=out*1.55*lying;
+  const x=base.x+out*size*.05*lying;
+  const y=base.y-arc-bounce-S*.19*Math.sin(Math.abs(rot))-rise*size*.20;
+  const frame=rise>.35?5:6;
+  const chest={x:x+S*.33*Math.sin(rot),y:y-S*.33*Math.cos(rot)};
+  return {side,out,base,S,x,y,rot,frame,lying,rise,chest,mirror:base.mirror,
+    alpha:1-ease((t-B.transform)/.4),ground:base.y};
+}
+function plainFrogs(l,g,s,moving){
+  if(!s.story)return {};
+  return {left:plainFrogPose('left',l,g,s.t,moving),right:plainFrogPose('right',l,g,s.t,moving)};
+}
+function paintPlainFrog(ctx,img,f,t){
+  if(!f||f.alpha<.01||!has(img))return;
+  const B=STORY_BEATS, i=f.side==='left'?0:1;
+  const cw=img.naturalWidth/4,ch=img.naturalHeight/2,[ax,ay]=ACTION_ANCHOR[f.frame];
+  // Sombra: ancha cuando está tumbada, pequeña cuando la luz la eleva.
+  contactShadow(ctx,f.x+f.out*f.S*.30*f.lying,f.ground+2,f.S*(.22+.18*f.lying)*(1-.45*f.rise),f.S*.045,.55*f.alpha);
+  // Luz que la envuelve mientras sube.
+  if(f.rise>.01)drawGlow(ctx,hues[i],f.chest.x,f.chest.y,f.S*(.35+.3*f.rise),.55*f.rise*f.alpha,.02);
+  let rgb='12,18,50',amount=.72*f.lying*clamp((t-B.knock-.25)/.6);
+  if(f.rise>0){rgb=t>B.transform-.25?'255,252,240':hues[i];amount=t>B.transform-.25?mix(.75,1,ease((t-B.transform+.25)/.25)):.75*f.rise;}
+  ctx.save();ctx.globalAlpha*=f.alpha;ctx.translate(f.x,f.y);ctx.rotate(f.rot);ctx.scale(f.mirror,1);
+  drawTinted(ctx,img,(f.frame%4)*cw,Math.floor(f.frame/4)*ch,cw,ch,-ax*f.S,-ay*f.S,f.S,f.S,rgb,amount);
+  ctx.restore();
+}
+function crescent(ctx,x,y,r,tilt,fill){
+  // Luna creciente: el círculo exterior menos otro igual desplazado.
+  const d=r*.78, phi=Math.acos(d/(2*r));
+  ctx.save();ctx.translate(x,y);ctx.rotate(tilt);ctx.beginPath();
+  ctx.arc(0,0,r,phi,2*Math.PI-phi,false);ctx.arc(d,0,r,Math.PI+phi,Math.PI-phi,true);
+  ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.restore();
+}
+/** El universo responde: el sol (oro) y la luna (azul) del eclipse lanzan su luz a cada rana. */
+function cosmos(ctx,s,g,frogs,sky,clock,moving){
+  const B=STORY_BEATS, t=s.t;
+  if(!s.story||!sky||t<B.call||t>B.transform+.35)return;
+  const on=ease((t-B.call)/.45)*(1-ease((t-B.transform)/.35));
+  const reach=ease((t-8.2)/.5);
+  let moon=null;
+  ctx.save();ctx.globalCompositeOperation='lighter';
+  [['left',-2.62,gold],['right',-.52,pearl]].forEach(([side,a,rgb],i)=>{
+    const f=frogs[side];if(!f)return;
+    // El sol sale del eclipse por la izquierda y la luna por la derecha: se separan del disco.
+    const out=sky.r*(1.02+.5*ease((t-B.call)/.6));
+    const bead={x:sky.x+Math.cos(a)*out,y:sky.y+Math.sin(a)*out};
+    const tw=moving?1+.12*Math.sin(clock*9+i*2):1, r=sky.r*.30;
+    glowUnsafe(ctx,rgb,bead.x,bead.y,sky.r*(.9+.9*on)*tw,on,.25);
+    if(i===0){
+      // Sol: disco de oro con rayos largos.
+      starLines(ctx,bead.x,bead.y,sky.r*1.5*on*tw,8,rgba('255,236,170',.85*on));
+      glowUnsafe(ctx,'255,250,220',bead.x,bead.y,r*1.6*tw,on,.7);
+      ellipse(ctx,bead.x,bead.y,r*.8,r*.8,rgba('255,236,160',on));
+    }else{
+      // Luna: halo frío; el creciente se pinta encima, opaco, para que se lea aunque brille todo.
+      starLines(ctx,bead.x,bead.y,sky.r*.9*on*tw,4,rgba('200,245,255',.55*on));
+      moon={x:bead.x,y:bead.y,r};
+    }
+    if(reach>.01){
+      const to=f.chest, c={x:mix(bead.x,to.x,.25)+f.out*g.size*.32,y:mix(bead.y,to.y,.55)};
+      beam(ctx,bead,c,to,Math.max(0,reach-.55),reach,i?hues[1]:hues[0],g.size*.045*(1+.5*f.rise),on);
+      if(reach>.98){
+        const pulse=moving?.75+.25*Math.sin(clock*11+i):1;
+        glowUnsafe(ctx,hues[i],to.x,to.y,g.size*.28*pulse,on*.8,.15);
+      }
+    }
+  });
+  ctx.restore();
+  if(moon){
+    ctx.save();ctx.globalAlpha*=on;
+    ellipse(ctx,moon.x,moon.y,moon.r*1.15,moon.r*1.15,'rgba(30,48,88,.55)');
+    crescent(ctx,moon.x,moon.y,moon.r*1.15,-.55,'rgb(236,251,255)');
+    ctx.restore();
+  }
 }
 /** Mirada de cada rana: sigue a Don Zumbón con suavidad; en la estocada la cabeza vuelve al dibujo. */
 const gaze={left:{v:0,at:null},right:{v:0,at:null}};
@@ -523,21 +603,16 @@ export function drawEclipse(ctx,e,l,sprites,{clock,moving,cache,source,drawOrigi
     padRings(ctx,d?.shadow??{x:b.x,y:b.shadowY},g.size*(.30+f*.42),.78*(1-f),clock);
   }
   if(ending)director.drawFinisher(ctx,view,sprites,clock);
-  if(s.original>.005){
+  // Las ranas de siempre: de pie hasta la onda; luego derribadas, a oscuras y elevadas por la luz.
+  const frogs=plainFrogs(l,g,s,moving);
+  if(s.original>.005&&!(s.story&&s.t>=STORY_BEATS.knock)){
     const padDy=s.padKick*g.size*.007;
     drawOriginal(s.original,'left',padDy);
     drawOriginal(s.original,'right',padDy*.54);
   }
+  paintPlainFrog(ctx,sprites.actions,frogs.left,s.t);
+  paintPlainFrog(ctx,sprites.actions,frogs.right,s.t);
   const time=s.t;
-  if(s.story&&time>5.62&&time<9.98){
-    const a=ease((time-5.62)/.51)*(1-ease((time-9.31)/.67));
-    [g.left,g.right].forEach((anchor,i)=>{
-      const p={x:anchor.x+(i?7:-7),y:anchor.y-3};
-      contactShadow(ctx,p.x,p.y,16,5,a*.47);
-      drawSword(ctx,p,g.size*.27,i?.22:-.25,i,a);
-      if(time>8.44)drawGlow(ctx,hues[i],p.x,p.y-g.size*.12,g.size*.24,.44*a,.03);
-    });
-  }
   if(s.story&&time>5.51&&time<6.24&&moving){
     const f=ease((time-5.51)/.73);
     [g.left,g.right].forEach((a,i)=>sparks.slice(0,12).forEach(([dx,dy,v])=>{
@@ -545,7 +620,9 @@ export function drawEclipse(ctx,e,l,sprites,{clock,moving,cache,source,drawOrigi
       star(ctx,{x:a.x+dx*r,y:a.y-(.20+.40*f)*g.size+dy*r*.62},2.4,lilac,Math.sin(f*Math.PI)*.65);
     }));
   }
-  starLanes(ctx,g,l,s,moving);
+  starLanes(ctx,g,l,s,moving,frogs);
+  const sky=view&&director.skyDisc?director.skyDisc(view):{x:g.x,y:s.boss.shadowY-s.boss.altitude-s.boss.size*.34,r:Math.min(g.size*.26,s.boss.size*.19)};
+  cosmos(ctx,s,g,frogs,sky,clock,moving);
   // Las ranas miran a la cara de Don Zumbón o, en el picado, a su cuerno.
   const target=ending?null:d&&d.alpha>.5?d.horn:b.alpha>.1?{x:b.x-b.size*.039,y:b.y-b.size*.236}:null;
   const anchors=heroes(ctx,s,e,g,sprites,clock,moving,drawOriginal,target);

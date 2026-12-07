@@ -1,6 +1,6 @@
-import { drawEclipse, eclipseGeometry, eclipseShot } from './eclipse-scene.mjs';
-import { BossDirector } from './boss-fx.mjs';
-import { DuelDirector } from './duel-fx.mjs';
+import { drawEclipse, eclipseGeometry, eclipseShot } from './eclipse-scene.mjs?v=duelo-5';
+import { BossDirector } from './boss-fx.mjs?v=duelo-5';
+import { DuelDirector } from './duel-fx.mjs?v=duelo-5';
 import { GameModel, DIFFICULTIES, POWER_NAMES, WAVE_SECONDS, ROUND_SECONDS, UPGRADES } from './core.mjs?v=duelo-2';
 import { drawFrogTeam, drawWaveBladeTrail, waveSword, ATTACK_DURATION, HURT_DURATION, SUPER_DURATION, POWER_DURATION } from './frog-animation.mjs?v=pond-1';
 import { enemyScreenPosition, drawCombatEnemy, bossScreenPosition, drawBoss, drawArenaAccents } from './combat-visuals.mjs?v=duelo-3';
@@ -1327,7 +1327,9 @@ function frame(timestamp) {
     drawEclipse(ctx,game.eclipse,layout,sprites,{clock,moving:moving(),cache:ambient.cache,source:shellOrigin,director,
       drawOriginal(alpha,side,dy=0){
         ctx.save();ctx.globalAlpha*=alpha;ctx.translate(0,dy);
-        const activity={...frogActivity(),alarm:0};
+        // Cuando Don Zumbón renace, las ranas se asustan (cara de sorpresa y temblor).
+        const e=game.eclipse, scared=e.phase==='story'&&e.t>=3.3&&e.t<4.85;
+        const activity={...frogActivity(),alarm:scared?1:0};
         if(game.eclipse.phase==='story'&&game.eclipse.t<STRIKE_DURATION&&game.eclipseStrike){
           for(const [key,prop] of [['left','waveStrikeLeft'],['right','waveStrikeRight']]){
             const then=game.eclipseStrike[key], now=then+game.eclipse.t;

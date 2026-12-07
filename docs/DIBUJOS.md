@@ -1,0 +1,109 @@
+# Dibujos nuevos para el Eclipse: lista y prompts
+
+Ahora el código hace dos apaños con los dibujos actuales:
+
+- Solar y Lunar están dibujadas de perfil. Para que miren a Don Zumbón, el código les inclina la cabeza.
+- Para la escena de la historia, el código tumba y tiñe las ranas normales.
+
+Con estos dibujos todo se vería más natural.
+
+## Cómo generarlos
+
+- **Una pose por imagen**, a 1024×1024 o más. Fondo transparente o, si no se puede, un color liso (verde croma `#00ff00`). Luego se recorta y se monta en la tira.
+- **Adjunta siempre las referencias** para que el personaje sea el mismo:
+  - Solar: `assets/solar.webp`.
+  - Lunar: `assets/lunar.webp`.
+  - Ranas normales: `assets/frog-actions-v2.png`.
+  - Don Zumbón: `assets/eclipse-beetle.webp`.
+- **Cuerpo entero y la misma cámara en todas las poses**: a la altura de la rana, ligeramente desde arriba. Que nada quede cortado.
+- **Sin sombra en el suelo, sin texto y sin marco.** Las sombras, los brillos y los tintes los pone el juego.
+- **Mirando a la derecha.** El juego voltea a Lunar, que está a la derecha de la pantalla.
+- Medidas finales (las monto yo):
+  - Tiras de **1720×316 px**: 4 casillas de 430×316.
+  - Los pies, en la línea **y = 311** de cada casilla.
+  - La rana mide unos 250 px de alto. Es la misma escala que `solar-poses.webp` y `lunar-poses.webp`.
+
+Los prompts están en inglés porque los generadores de imágenes lo entienden mejor. Pega primero el **estilo común** y después el prompt de cada dibujo.
+
+### Estilo común (pegar delante de cada prompt)
+
+```
+Glossy 3D cartoon game character render, same character design, colors and proportions as the attached reference image. Soft studio lighting from the top-left with a warm rim light, crisp clean edges, high detail on armor and skin texture. Full body visible, nothing cropped, centered, generous empty margin. Transparent background (or flat pure #00ff00 green if transparency is not possible). No ground shadow, no text, no frame, no extra characters, no motion blur.
+```
+
+## Imprescindibles
+
+### 1. Solar mirando a Don Zumbón (4 poses → `solar-poses-up.webp`)
+
+Solar: un sapo robusto de color verde oliva con armadura dorada, capa naranja con hojas doradas, cinta marrón con colas verdes, medallón con un sol y una espada ancha dorada en forma de hoja.
+
+```
+Solar, a stocky olive-green toad warrior with golden armor, an orange cape with gold leaf patterns, a brown headband with green tails, a sun medallion on the chest and a broad golden leaf-shaped sword. Three-quarter view facing right. The enemy is flying high above and to the right, so his head is tilted back and his eyes look UP to the upper right at about 45 degrees, determined and brave.
+Pose: [POSE]
+```
+
+Cambia `[POSE]` por cada una de estas cuatro:
+
+1. `guard stance, knees bent, sword held up in front of the chest pointing to the sky, eyes locked on the enemy above`
+2. `wind-up: sword pulled back over the shoulder with both hands, body coiled, weight on the back leg, still looking up`
+3. `upward strike: leaping slash toward the upper right, arms fully extended, sword pointing up-right at about 60 degrees, cape flying behind, back foot pushing off the ground`
+4. `recovery: landing back into guard, sword angled up, cape settling, still watching the sky`
+
+### 2. Lunar mirando a Don Zumbón (4 poses → `lunar-poses-up.webp`)
+
+Lunar: una rana esbelta de color verde vivo con ojos naranjas grandes, armadura plateada, bufanda azul al viento y una katana fina y curva que brilla en cian.
+
+```
+Lunar, a slender bright-green frog fencer with big orange eyes, silver armor, a long flowing blue scarf and a thin curved katana with a glowing cyan blade. Three-quarter view facing right. The enemy is flying high above and to the right, so her head is tilted back and her eyes look UP to the upper right at about 45 degrees, calm and focused.
+Pose: [POSE]
+```
+
+1. `fencing guard, light on her feet, katana raised diagonally in front, eyes on the enemy above`
+2. `wind-up: katana drawn back low by the hip, body twisted, scarf swirling, still looking up`
+3. `rising thrust: lunging upward to the upper right, arm fully extended, katana pointing up-right at about 60 degrees, scarf streaming behind`
+4. `recovery: back in guard, katana angled up, scarf falling, still watching the sky`
+
+### 3. Ranas derribadas (2 poses → `frogs-fallen.webp`)
+
+Las ranas normales, antes de transformarse. Es el momento de «todo parece perdido».
+
+```
+A cute cartoon green frog with a cream belly, big yellow-orange eyes and a small silver sword with a golden hilt, exactly like the attached reference sprite sheet.
+Pose: [POSE]
+```
+
+1. `knocked down, lying flat on its back on the ground, head to the left, arms and legs limp, eyes half closed and dazed, the sword dropped on the ground next to its hand. Seen from the side, slightly from above`
+2. `exhausted, kneeling on one knee and leaning on its sword planted in the ground, head bowed but eyes looking up with a spark of hope`
+
+### 4. La luz las transforma (1 pose → `frog-ascend.webp`)
+
+El juego tiñe esta imagen de oro (Solar) o de azul (Lunar), así que basta con una.
+
+```
+A cute cartoon green frog with a cream belly and big eyes, exactly like the attached reference. Floating in the air, rising upward, arms open wide, legs relaxed hanging down, head tilted up toward the sky, eyes closed with a peaceful, hopeful smile. The sword floats beside its hand. Front three-quarter view.
+```
+
+## Opcionales (para lucir más)
+
+### 5. Don Zumbón renace (1 pose → `eclipse-rebirth.webp`)
+
+```
+The royal beetle boss from the attached reference (purple armored beetle with a golden crescent horn, a golden crown and translucent violet wings). Rearing up on its hind legs, wings spread fully open, roaring with its mouth open, the crown and horn glowing, cracks of violet energy across the armor. Front view, slightly from below so it looks huge and menacing.
+```
+
+### 6. El sol y la luna (2 imágenes de 512×512 → `cosmos-sun.webp`, `cosmos-moon.webp`)
+
+```
+A magical golden sun emblem with soft long rays, glowing, painterly game-UI style, no face, centered, transparent background.
+```
+
+```
+A magical pearl-white crescent moon with a soft cyan glow and a few tiny stars, painterly game-UI style, no face, centered, transparent background.
+```
+
+## Qué hacer después
+
+Sube las imágenes a `assets/` con esos nombres o pásamelas. Yo las recorto, las coloco en la línea de los pies y cambio el código para usarlas:
+
+- Con las tiras 1 y 2 sobra la inclinación de cabeza por código.
+- Con las 3 y 4, la historia usa los dibujos de verdad en lugar de rotar las poses actuales.
