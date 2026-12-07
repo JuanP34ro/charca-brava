@@ -137,7 +137,7 @@ function scene() {
     y: menu ? height * 0.50 : top + arena * 0.54,
     size: menu ? Math.min(width * 0.90, height * 0.52, 580) : Math.min(width * 0.64, arena * 0.72, 420),
     top, bottom, arena,
-    bossTop: short ? 96 : height < 650 ? 196 : 264
+    bossTop: short ? 96 : height < 780 ? 196 : 264
   };
   if (!menu && sprites.pond && ambient.width===width && ambient.height===height) {
     const pad=ambient.pad();

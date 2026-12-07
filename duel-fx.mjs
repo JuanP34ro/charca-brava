@@ -90,7 +90,9 @@ export class DuelDirector extends BossDirector {
   // ───────── reacciones ─────────
   recoil(power, side) {
     if (!this.motion) return;
-    this.knock.vx += side * 300 * power;
+    // Rebota hacia arriba (no hacia el borde, para no salirse de la pantalla).
+    this.knock.vx += side * 70 * power;
+    this.knock.vy -= 190 * power;
     this.knock.vr += side * 1.4 * power;
     this.squash = Math.max(this.squash, 0.8 * power);
   }
@@ -254,7 +256,7 @@ export class DuelDirector extends BossDirector {
     else if (b.phase === 'vulnerable') target = 1.065 - 0.065 * ease(q / 0.7);
     const k = 1 - Math.exp(-this.dt * 7);
     this.zoomS += (target - this.zoomS) * k;
-    const want = { x: mix(L.x, p.x, 0.8), y: mix(L.y, p.y, 0.6) };
+    const want = { x: p.x, y: p.y - p.drawSize * 0.6 }; // ancla en la corona: el jefe no se mueve al acercar
     if (!this.anchor) this.anchor = { ...want };
     this.anchor.x += (want.x - this.anchor.x) * k; this.anchor.y += (want.y - this.anchor.y) * k;
     if (Math.abs(this.zoomS - target) < 0.0004) this.zoomS = target;
@@ -278,7 +280,7 @@ export class DuelDirector extends BossDirector {
     if (b.phase === 'telegraph' && !b.blocked) {
       // Anticipación: se agacha, se echa atrás y se le encienden ojos y cuerno.
       const e = ease(q);
-      L.sy = 1 - 0.07 * e; L.sx = 1 + 0.045 * e; L.rot = side * 0.07 * e; L.dx = side * S * 0.035 * e;
+      L.sy = 1 - 0.07 * e; L.sx = 1 + 0.045 * e; L.rot = side * 0.06 * e; L.dy = S * 0.02 * e;
       if (!b.enraged) { L.eye = '255,150,90'; L.rim = CHARGE_RIM; }
       L.eyeA = mix(L.eyeA, 1, e); L.horn = e; L.rimA = 0.45 + 0.45 * e;
     } else if (b.phase === 'charge') {

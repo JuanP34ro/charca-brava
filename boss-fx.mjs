@@ -431,6 +431,8 @@ export class BossDirector {
     // Anticipación: la cámara se acerca mientras el jefe carga.
     if (!s.story && e.phase === 'charge') zoom += 0.045 * ease(e.t / e.duration);
     if (!s.story && e.phase === 'window') zoom += 0.045 * (1 - ease(e.t / e.duration) * 0.4);
+    // Nunca recortar las alas: el dibujo ocupa b.size de ancho (y un 6 % más al aletear).
+    if (b.alpha > 0.3) zoom = Math.min(zoom, Math.max(1, layout.width * 0.97 / Math.max(1, b.size * 1.06)));
     const f = this.finisher;
     if (f) {
       const inQ = ease(f.t / 0.5) * (1 - ease((f.t - 1.35) / 1.4));

@@ -264,18 +264,21 @@ export function bossScreenPosition(boss = {}, layout = {}, clock = 0) {
   boss=boss||{};
   const world = dimensions(layout), side = boss.side === 'right' ? 1 : -1;
   const drawSize = clamp(Math.min(world.width * 0.315, world.size * 0.59), 84, 166);
-  const stageX = side < 0 ? drawSize * 0.5 + 13 : world.width - drawSize * 0.5 - 13;
-  let strikeX = clamp(world.x + side * world.size * 0.425, drawSize * 0.5 + 9, world.width - drawSize * 0.5 - 9);
+  // El dibujo real ocupa 1,12 × drawSize de ancho y sobresale 0,6 × drawSize por encima del centro:
+  // el jefe queda siempre entero en pantalla y por debajo de su panel.
+  const half = drawSize * 0.56 + 6;
+  const stageX = side < 0 ? half : world.width - half;
+  let strikeX = clamp(world.x + side * world.size * 0.425, half, world.width - half);
   const clearTop = number(layout.bossTop, world.top + 50);
-  const highY = Math.max(clearTop + drawSize * 0.46, world.y - world.size * 0.53);
+  const highY = Math.max(clearTop + drawSize * 0.6, world.y - world.size * 0.53);
   let lowY = Math.max(highY, world.y - drawSize * 0.29);
   const phase = boss.phase || 'telegraph';
   const blade=layout.royalBlade?.[side<0?'left':'right'];
   const contact=blade?{x:lerp(blade.hilt.x,blade.tip.x,.29),y:lerp(blade.hilt.y,blade.tip.y,.29)}:null;
   if(contact){
-    // Put the front edge of the armored plate in the original frog's timed swing.
-    strikeX=clamp(contact.x+side*drawSize*.17,drawSize*.47,world.width-drawSize*.47);
-    lowY=contact.y-drawSize*.16;
+    // Cae sobre la espada desde arriba: la hoja barre su pecho y sus patas, sin salirse de la pantalla.
+    strikeX=clamp(contact.x+side*drawSize*.1,half,world.width-half);
+    lowY=Math.max(highY+drawSize*.22,contact.y-drawSize*.3);
   }
   const phaseProgress = clamp(number(boss.phaseTime) / Math.max(0.001, number(boss.phaseDuration, 1)), 0, 1);
   let approach = 0;
@@ -294,7 +297,8 @@ export function bossScreenPosition(boss = {}, layout = {}, clock = 0) {
   }
   return {
     x: lerp(stageX, strikeX, approach) + tremble,
-    y: lerp(highY, lowY, approach) + (phase === 'intro' ? introY : bob),
+    // Embestida en arco: salta antes de caer sobre la espada.
+    y: lerp(highY, lowY, approach) - (phase === 'charge' ? Math.sin(approach * Math.PI) * drawSize * 0.3 : 0) + (phase === 'intro' ? introY : bob),
     size: drawSize * 0.5, drawSize, stageX, highY, strikeX, lowY, contact,
     mirror: side < 0 ? -1 : 1, side, phase, phaseProgress, approach,
     rotation: side * (phase === 'charge' ? -0.12 : phase === 'recover' ? 0.08 : 0.015 * Math.sin(number(clock) * 4))

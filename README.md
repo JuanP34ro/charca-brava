@@ -21,6 +21,7 @@ Solo presentación: las reglas, los tiempos y las pruebas del duelo no cambian.
 - **Eclipse** (`boss-fx.mjs`): el cielo tiene un eclipse con corona, rayos de luz y reflejo en el agua. Hay cámara dinámica (anticipación, golpe y temblor), luz de contorno, alas con estela y destellos en el cuerno. Las ondas reúnen energía antes de salir. Los contraataques muestran tajos en cruz, chispas y escombros, y los fallos, salpicaduras. La escena de la transformación tiene rótulos de cine («FORMA ECLIPSE», «SOLAR Y LUNAR») y columnas de luz.
 - **Golpe final**: cámara lenta solo cuando ya no hay nada que pulsar. Don Zumbón brilla, estalla en luz, cae al agua y la corona vuela hasta Solar y Lunar mientras amanece.
 - Con «Reducir movimiento» activado no hay temblores, retrocesos ni estelas, y los destellos son suaves.
+- **Colocación en Safari (iPhone):** Safari deja unos 660-750 px de alto, así que el duelo usa allí el HUD compacto. Don Zumbón queda siempre entero en pantalla y por debajo de su panel, y salta en arco sobre la espada en vez de quedarse encima de la rana. En el Eclipse, el zoom nunca recorta las alas.
 - **Rendimiento en iPhone**: sin `shadowBlur` ni filtros. Las siluetas y contornos se calculan una sola vez a baja resolución, y la viñeta de los duelos es una capa CSS que compone la GPU.
 
 ## Novedades (versión 6): espectáculo
