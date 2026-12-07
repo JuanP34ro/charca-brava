@@ -87,5 +87,5 @@ test('silent practice prime keeps the same prepared Safari music player',async()
  assert.equal(players.length,2);
  assert.equal(original.paused,true);m.sync('boss',{enraged:true},true);
  await new Promise(r=>setImmediate(r));
- assert.equal(m.music,original);assert.equal(m.music.loop,true);assert.match(m.music.src,/boss-rage\.m4a$/);
+ assert.equal(m.music,original);assert.equal(m.music.loop,true);assert.match(m.music.src,/jefe-furia\.m4a$/);
 });

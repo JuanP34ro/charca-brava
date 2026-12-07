@@ -9,9 +9,10 @@ import { icon, PERK_ICONS, MEDALS, readProfile, recordRun } from './profile.mjs'
 import { Effects, drawGlow } from './fx.mjs?v=blade-1';
 import { Ambient } from './ambient.mjs?v=vivo-2';
 import { DIVE, menuMoon, drawMenuSky, gleamProgress, drawSwordGleam, diveZoom, drawDiveWater, drawDiveVeil } from './menu-scene.mjs?v=vivo-2';
-import { Music } from './music.mjs?v=audio-trial-1';
+import { Music, TrackMusic } from './music.mjs?v=banda-1';
+import { trackFor } from './soundtrack.mjs';
 import { FILM_FILES, FILMS, filmFrame, drawFilm } from './film.mjs?v=cine-1';
-import { PhoneAudio, prefersPhoneMedia, setPlaybackSession } from './phone-audio.mjs';
+import { PhoneAudio, prefersPhoneMedia, setPlaybackSession } from './phone-audio.mjs?v=banda-1';
 
 import { STRIKE_CONTACT, STRIKE_DURATION } from './sword-timing.mjs';
 import { makePondStage, bladeContact } from './pond-depth.mjs';
@@ -45,6 +46,10 @@ let clock = 0, lastFrame = 0, previousState = '', previousLives = -1;
 let toastTime = 0, lastMissTip = -10;
 let chapterTime = 0, lastWaspTip = -10, lastPerks = '', infoOpen = null;
 const music = new Music();
+// Banda sonora grabada (la misma del iPhone); `music` queda de respaldo si el navegador no lee los .m4a.
+const tracks = new TrackMusic();
+// El menú solo pone música después del primer toque (antes, el navegador no deja sonar nada).
+let audioTouched = false;
 let arenaNoteUntil = 0;
 let shake = 0, shownScore = 0, shownWave = 0, introLanded = false, iris = 0, lastCombo = 0;
 const IRIS_TIME = 0.7;
@@ -221,9 +226,16 @@ function setSoundUI() {
   button.title=label;
 }
 
+/** Qué suena ahora (soundtrack.mjs convierte esto en una pista). */
 function musicMode() {
-  if (!soundOn || document.hidden || game.state!=='playing')return null;
-  if (game.eclipse) return game.eclipse.phase==='story' ? null : 'boss';
+  if (!soundOn || document.hidden) return null;
+  if (film) return film.id;
+  if (game.state === 'menu') return audioTouched ? 'menu' : null;
+  // Al ganar: fanfarria, luego el epílogo, y su último acorde sigue sonando bajo la tarjeta de puntos.
+  if (game.state === 'won') return document.body.dataset.afterFilm ? (epilogueDone ? 'epilogue' : null) : 'won';
+  if (game.state === 'lost') return 'lost';
+  if (game.state !== 'playing') return null;
+  if (game.eclipse) return game.eclipse.phase === 'story' ? 'story' : 'eclipse';
   return game.stage==='boss' ? (game.boss?.phase==='intro'?'intro':'boss') : 'waves';
 }
 function musicOptions() {
@@ -236,6 +248,7 @@ function setWebSound(state) {
 /** Call inside the actual click/key handler, not from a timer. */
 function ensureAudio({ test = false, retry = false } = {}) {
   if (!soundOn) return;
+  audioTouched = true;
   if (phoneAudio) {
     if(retry) {
       setPlaybackSession();
@@ -256,6 +269,7 @@ function ensureAudio({ test = false, retry = false } = {}) {
       const data=noiseBuffer.getChannelData(0);
       for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
       music.attach(audio,noiseBuffer);
+      tracks.attach(audio);
       const current=audio;
       audio.addEventListener?.('statechange',()=>{
         if(audio!==current)return;
@@ -366,10 +380,14 @@ function sound(kind) {
   }
 }
 
+const LEGACY_MODES = { waves: 'waves', intro: 'intro', boss: 'boss', eclipse: 'boss' };
 function musicTick() {
   const mode=musicMode(), opts=musicOptions();
   if(phoneAudio){phoneAudio.sync(mode,opts);return;}
-  if(audio)music.tick(mode,opts);
+  if(!audio)return;
+  if(tracks.failed){tracks.tick(null);music.tick(LEGACY_MODES[mode]??null,opts);return;}
+  music.tick(null);
+  tracks.tick(trackFor(mode,opts.wave,opts.enraged));
 }
 
 function chapter(kicker, title, duration = 1.75) {
@@ -778,7 +796,9 @@ function handleEvents() {
         arenaNote();
         toastTime = chapterTime = 0; toastQueue.length = 0;
         finishUI(event);
-        sound(event.outcome === 'won' ? 'win' : 'damage');
+        // Al ganar ya suena la fanfarria de la banda sonora; el tintineo antiguo, solo si no hay música grabada.
+        if (event.outcome !== 'won') sound('damage');
+        else if (phoneAudio ? phoneAudio.state !== 'ready' : !audio || tracks.failed) sound('win');
         break;
     }
   }
@@ -1001,6 +1021,8 @@ function updateEclipseUI(e){
 
 // ───────── prólogo y epílogo ─────────
 let film = null, filmPending = null;
+// El epílogo terminó entero (no saltado): su último acorde se deja sonar bajo la tarjeta de puntos.
+let epilogueDone = false;
 const FILM_SKIP_GRACE = .6;
 /** Reproduce una cinemática por encima del juego; `then` se llama al acabar o al saltarla. */
 function playFilm(id, then) {
@@ -1012,6 +1034,7 @@ function playFilm(id, then) {
 }
 function endFilm() {
   const done = film;
+  if (done?.id === 'epilogue' && done.t >= FILMS.epilogue.duration) epilogueDone = true;
   film = null;
   delete document.body.dataset.film;
   const skip = $('film-skip'); if (skip) skip.hidden = true;
@@ -1023,13 +1046,14 @@ function skipFilm() {
 /** JUGAR: la primera vez, antes de la partida, se cuenta cómo empezó todo. */
 function play() {
   if (game.state === 'menu' && store.get('prologue') !== 'seen' && !previewFinale) {
-    ensureAudio({ retry: true });
     playFilm('prologue', () => { store.set('prologue', 'seen'); start(); });
+    ensureAudio({ retry: true });  // ya con el prólogo puesto: su música arranca con este mismo toque
   } else start();
 }
 /** Tras vencer al Eclipse: cuando la corona ya está en su sitio, el epílogo; después, la tarjeta de puntos. */
 function scheduleEpilogue() {
   filmPending = { id: 'epilogue', wait: moving() ? 3.2 : 1.6 };
+  epilogueDone = false;
   document.body.dataset.film = 'pending';
 }
 function revealResult() {
@@ -1037,7 +1061,7 @@ function revealResult() {
   resultHeroStart = lastFrame + 500;
 }
 function cancelFilms() {
-  filmPending = null;
+  filmPending = null; epilogueDone = false;
   if (film) { film = null; const skip = $('film-skip'); if (skip) skip.hidden = true; }
   delete document.body.dataset.film; delete document.body.dataset.afterFilm;
 }
@@ -1049,7 +1073,7 @@ function start({practice=false,retry=false}={}) {
   fx.clear(); fallen.length = 0; hitStop = 0;
   for (const key of Object.keys(timers)) timers[key] = 0;
   freshTimers.clear();
-  shake = 0; lastMissTip = lastWaspTip = -10; music.reset();
+  shake = 0; lastMissTip = lastWaspTip = -10; music.reset(); tracks.reset();
   lastPerks = '\u0000';
   // Desde el menú, las ranas saltan y la cámara se zambulle; si no, el círculo de siempre.
   diveT = game.state === 'menu' && !practice && !retry && moving() ? 0 : -1;
@@ -1091,6 +1115,10 @@ function goMenu() {
 }
 
 function click(id, fn) { $(id)?.addEventListener('click', fn); }
+// En el menú, el primer toque (sea donde sea) despierta el sonido y pone su música.
+document.addEventListener('click', () => {
+  if (!audioTouched && soundOn && game.state === 'menu' && !film) ensureAudio({ retry: true });
+}, true);
 click('start-button', play);
 click('restart-button', () => start({retry:game.state==='lost'&&Boolean(game.eclipse),practice:game.practice}));
 click('practice-eclipse', () => start({practice:true}));
@@ -1102,7 +1130,7 @@ click('pause-menu-button', goMenu);
 click('help-button', () => showInfo('help-screen'));
 click('medals-button', () => { updateProfileUI(); showInfo('medals-screen'); });
 click('help-play-button', play);
-click('story-button', () => playFilm('prologue', () => store.set('prologue', 'seen')));
+click('story-button', () => { playFilm('prologue', () => store.set('prologue', 'seen')); ensureAudio({ retry: true }); });
 $('film-skip')?.addEventListener('pointerdown', event => { event.preventDefault(); skipFilm(); });
 $('film-skip')?.addEventListener('click', skipFilm);
 document.querySelectorAll('[data-difficulty]').forEach(button => button.addEventListener('click', () => chooseDifficulty(button.dataset.difficulty)));
@@ -1572,7 +1600,7 @@ function frame(timestamp) {
 
 Object.defineProperty(window, 'charca', {
   configurable: false,
-  get: () => Object.freeze({ ...game.snapshot(), best, soundOn, audioStatus:soundState(), audioEffects:phoneAudio?.buffered.status ?? 'desktop', assetsLoaded: Object.keys(sprites),
+  get: () => Object.freeze({ ...game.snapshot(), best, soundOn, audioStatus:soundState(), music:phoneAudio ? phoneAudio.requested : tracks.failed ? 'sintetizada' : tracks.playing?.key ?? null, audioEffects:phoneAudio?.buffered.status ?? 'desktop', assetsLoaded: Object.keys(sprites),
     film: film ? { id: film.id, t: film.t } : filmPending ? { id: 'pending' } : null, filmImages: Object.keys(filmImages) })
 });
 phoneAudio?.setup();

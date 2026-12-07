@@ -1,4 +1,11 @@
+import { NEXT, TRACKS, trackUrl } from './soundtrack.mjs';
+
 /**
+ * Charca Brava · música en ordenador.
+ * `TrackMusic` reproduce la banda sonora grabada (assets/audio, la misma que en iPhone) con Web Audio:
+ * bucles sin costura, fundidos al cambiar de pista y, tras una pausa, sigue donde iba.
+ * Si el navegador no sabe leer los .m4a, el juego usa `Music`: la música antigua, generada en directo.
+ *
  * Charca Brava · música generada en tiempo real con Web Audio.
  * Un secuenciador con anticipación (lookahead) programa cada semicorchea con
  * precisión de reloj de audio, sin depender de los fotogramas. La canción crece
@@ -175,5 +182,106 @@ export class Music {
 
   hat(t, volume, open) {
     this.noiseHit(t, volume, 'highpass', 7200, open ? 0.13 : 0.035, 0.5);
+  }
+}
+
+const FADE_SWITCH = 0.35, FADE_SILENCE = 0.12, FADE_IN = 0.04;
+
+export class TrackMusic {
+  constructor(fetchBytes = url => fetch(url).then(response => {
+    if (!response.ok) throw Error('Sin música: ' + response.status);
+    return response.arrayBuffer();
+  })) {
+    this.fetchBytes = fetchBytes;
+    this.ctx = null; this.bus = null;
+    this.buffers = new Map(); this.loading = new Map();
+    this.failed = false;
+    this.playing = null;  // { key, source, gain, t0, duration, loop }
+    this.held = null;     // { key, offset }: la pista que calló por una pausa
+  }
+
+  attach(ctx) {
+    if (this.ctx === ctx) return;
+    this.stopNow();
+    this.ctx = ctx; this.failed = false; this.held = null;
+    this.buffers.clear(); this.loading.clear();
+    this.bus = ctx.createGain(); this.bus.gain.value = 1;
+    this.bus.connect(ctx.destination);
+  }
+
+  /** Descarga y descodifica una pista (una sola vez). */
+  load(key) {
+    const ctx = this.ctx;
+    if (!ctx || this.failed || !Object.hasOwn(TRACKS, key) || this.buffers.has(key) || this.loading.has(key)) return;
+    const job = Promise.resolve().then(() => this.fetchBytes(trackUrl(key)))
+      // Forma con callbacks: la entienden también los Safari antiguos.
+      .then(bytes => new Promise((resolve, reject) => { ctx.decodeAudioData(bytes, resolve, reject)?.catch?.(() => {}); }))
+      .then(buffer => { if (this.ctx === ctx) this.buffers.set(key, buffer); },
+        () => { if (this.ctx === ctx) this.failed = true; })
+      .finally(() => { if (this.loading.get(key) === job) this.loading.delete(key); });
+    this.loading.set(key, job);
+  }
+
+  position(p = this.playing) {
+    if (!p) return 0;
+    const t = Math.max(0, this.ctx.currentTime - p.t0);
+    return p.loop ? t % p.duration : Math.min(t, p.duration);
+  }
+
+  /** Llamar en cada fotograma con la pista que toca (o null: silencio). */
+  tick(key) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    if (key) { this.load(key); for (const next of NEXT[key] || []) this.load(next); }
+    if (this.playing?.key === key) return;
+    const now = ctx.currentTime;
+    if (this.playing) {
+      if (!key) this.held = { key: this.playing.key, offset: this.position() };
+      this.fade(this.playing, now, key ? FADE_SWITCH : FADE_SILENCE);
+      this.playing = null;
+    }
+    if (!key) return;
+    const buffer = this.buffers.get(key);
+    if (!buffer) return;  // aún se está descodificando: entra en cuanto esté
+    const loop = TRACKS[key].loop, duration = buffer.duration;
+    let offset = this.held?.key === key ? this.held.offset : 0;
+    this.held = null;
+    if (!loop && offset >= duration - 0.05) { this.playing = { key, source: null, gain: null, t0: now - duration, duration, loop }; return; }
+    if (loop) offset %= duration;
+    const source = ctx.createBufferSource(), gain = ctx.createGain();
+    source.buffer = buffer; source.loop = loop;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(1, now + FADE_IN);
+    source.connect(gain); gain.connect(this.bus);
+    source.start(now, offset);
+    this.playing = { key, source, gain, t0: now - offset, duration, loop };
+    this.evict(key);
+  }
+
+  fade(p, now, length) {
+    if (!p.source) return;
+    try {
+      p.gain.gain.cancelScheduledValues(now);
+      p.gain.gain.setValueAtTime(p.gain.gain.value, now);
+      p.gain.gain.linearRampToValueAtTime(0.0001, now + length);
+      p.source.stop(now + length + 0.02);
+    } catch {}
+  }
+
+  /** Solo se guardan descodificadas la pista que suena, las que pueden venir después y la pausada. */
+  evict(key) {
+    const keep = new Set([key, ...(NEXT[key] || []), this.held?.key]);
+    for (const k of [...this.buffers.keys()]) if (!keep.has(k)) this.buffers.delete(k);
+  }
+
+  stopNow() {
+    if (this.playing?.source) { try { this.playing.source.stop(); } catch {} }
+    this.playing = null;
+  }
+
+  /** Partida nueva: la próxima pista empieza desde el principio, aunque sea la misma. */
+  reset() {
+    if (this.playing && this.ctx) this.fade(this.playing, this.ctx.currentTime, FADE_SILENCE);
+    this.playing = null; this.held = null;
   }
 }

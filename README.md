@@ -13,6 +13,37 @@ Esta rama contiene la versión revisada de Charca Brava: seis oleadas, primer du
 
 Para jugar desde el código, sirve la raíz con `python3 -m http.server 8000` y abre `http://localhost:8000`. Añade `?prueba=final` para activar una prueba del combate final que no guarda récords ni medallas. Para verificar el código: `node --test tests/*.mjs`.
 
+## Novedades: banda sonora de cuento
+
+Música nueva para todo el juego, a juego con el dibujo pintado: una orquesta pequeña de cuento (arpa, celesta, flauta, marimba, cuerdas, metales, coro y tambores). Es una composición original, con los instrumentos sintetizados por el propio proyecto, sin muestras grabadas ni música de terceros. Solo cambia el sonido: las reglas, los tiempos y las pruebas del combate siguen igual.
+
+- **Dos temas de las ranas, en Re menor.** El tema A es una giga en 6/8 que baja por la cadencia andaluza. El tema B es más largo y abierto.
+- **Motivo de Don Zumbón:** Re–Mi♭–Re–Do♯, en trombón y tuba. Su «zumbido» son violines en trino rapidísimo a medio tono.
+- **Qué suena en cada momento** (`soundtrack.mjs`):
+
+| Momento | Pista | Cómo es |
+|---|---|---|
+| Menú | `menu` | Noche en la charca: celesta, flauta, grillos y una rana (güiro). Arranca con el primer toque. |
+| Prólogo | `prologo` | Va al compás de las viñetas: charca tranquila, llega Don Zumbón, las ranas dicen que no y estalla «¡A LAS ESPADAS!». |
+| Oleadas 1 y 2 | `oleadas-1` | La marimba canta el tema A; después la flauta, y la marimba contesta. |
+| Oleadas 3 y 4 | `oleadas-2` | El tema B en cuerdas y flauta; después el tema A con toda la orquesta. |
+| Oleadas 5 y 6 | `oleadas-3` | Un tono más arriba, con tambores grandes. Al final asoma el motivo de Don Zumbón. |
+| Entra el jefe | `jefe-entrada` | Tambores, redobles, metales graves y el zumbido que crece. |
+| Duelo | `jefe` / `jefe-furia` | Marcha del villano; enfadado, más rápida y con más zumbido. |
+| Renace (Eclipse) | `eclipse-renace` | Va con cada momento de la escena: gong, coro y metales. |
+| Eclipse | `eclipse` | Batalla final en 6/8: primero manda el villano; después las ranas contestan con su tema. |
+| Victoria | `victoria` | Fanfarria de unos 3 s antes del epílogo. |
+| Epílogo | `epilogo` | En Re mayor: amanecer, el tema de las ranas en fiesta, el trombón llora cuando se va Don Zumbón y el tema entero al final. El último acorde sigue sonando sobre la tarjeta de puntos. |
+| Derrota | `derrota` | El motivo de Don Zumbón, burlón, y un acorde que se cae. |
+
+- **Al compás del juego:** cada pista de oleadas dura exactamente dos oleadas (24 s), así que la música cambia cuando cambia el acto.
+- **Pausa:** la música se para y, al volver, sigue donde iba. El prólogo, la escena del Eclipse, la victoria, el epílogo y la derrota suenan una vez. Los demás momentos se repiten sin costura.
+- **iPhone:** las pistas suenan con el reproductor nativo de Safari, como la música de antes. En ordenador suenan con Web Audio y fundidos de 0,35 s. Si un navegador no puede leer las pistas, vuelve a la música generada en directo de antes.
+- **Peso:** las 13 pistas ocupan unos 2,5 MB en AAC a 96 kbit/s. Antes eran unos 0,9 MB. El *service worker* las descarga la primera vez para poder jugar sin conexión.
+- **Rehacerlas** (solo para desarrollo, necesita numpy, scipy y ffmpeg): `python3 tools/componer_musica.py` graba todas las pistas en `assets/audio/`, o solo las que se nombren. Los instrumentos están en `tools/musica/sintes.py`, la mezcla en `mezcla.py` y las partituras en `canciones.py`. Siempre sale lo mismo. Si cambias una pista, sube la versión `charca-brava-…` de `sw.js`.
+- Lo comprueba `tests/musica.test.mjs`: que estén todas, que los bucles cierren justos, que cada escena tenga su pista y que las pistas que suenan una vez no se repitan.
+- Versiones: `game.mjs?v=duelo-12`, y `music.mjs` y `phone-audio.mjs` con `?v=banda-1`.
+
 ## Novedades: prólogo, epílogo y Don Zumbón con cara
 
 Solo presentación: las reglas, los tiempos y las pruebas del combate no cambian.
@@ -75,7 +106,7 @@ Solo presentación: las reglas, los tiempos y las pruebas del duelo no cambian.
 ## Novedades (versión 6): espectáculo
 
 - **Entrada de cine de Don Zumbón**: franjas de cine, la interfaz se aparta, la cámara se acerca, cae un relámpago y el jefe se desploma desde el cielo con onda expansiva antes de que empiece el duelo. Durante la entrada no puede atacar ni recibir golpes, y el reloj del duelo no corre.
-- **Música propia generada en directo** (Web Audio, sin archivos): crece con la partida (la oleada 1 solo tiene bombo y arpegio; luego entran melodía, platillos, caja y un bajo más movido), tema de tambores para la entrada del jefe y tema del duelo, más rápido cuando se enfada.
+- **Música propia generada en directo** (Web Audio, sin archivos): crece con la partida (la oleada 1 solo tiene bombo y arpegio; luego entran melodía, platillos, caja y un bajo más movido), tema de tambores para la entrada del jefe y tema del duelo, más rápido cuando se enfada. *(Ahora la sustituye la banda sonora de cuento. Solo suena si el navegador no puede leer sus pistas.)*
 - **Avisos que no se pisan**: los mensajes esperan su turno en una cola, el cartel de capítulo aparta al aviso que hubiera y los textos flotantes se apartan unos de otros y no se esconden bajo el panel del jefe.
 - **Pantalla de carga** con las ranas, barra de progreso y frases mientras se preparan los dibujos (y entrada al juego con un fundido en iris).
 - **Todos los dibujos en uso**: ranas en guardia en la pausa, ranas brindando o asustadas en el resultado según ganes o pierdas, guiño en las medallas y portada en la ayuda y la pantalla de carga.
@@ -151,7 +182,10 @@ Sigue siendo un juego web: el acceso no lo convierte en una aplicación nativa. 
 - `menu-scene.mjs`: menú vivo (luna, vuelo de Don Zumbón, brillo de las espadas y zambullida al pulsar JUGAR).
 - `victory-card.mjs`: escena de Solar y Lunar en la tarjeta de victoria del Eclipse.
 - `film.mjs`: prólogo y epílogo (viñetas, cámara, rótulos y luz).
-- `music.mjs`: música generada en tiempo real con Web Audio.
+- `soundtrack.mjs`: qué pista de la banda sonora suena en cada momento.
+- `music.mjs`: reproduce la banda sonora en ordenador (Web Audio). Conserva la música generada en directo de antes como reserva.
+- `phone-audio.mjs`: sonido en iPhone (reproductor nativo para la música, efectos precargados).
+- `assets/audio/`: banda sonora (`menu.m4a`, `prologo.m4a`, `oleadas-1.m4a`…) y efectos (`fx-*.m4a`).
 - `profile.mjs`: récords y medallas locales.
 - `sw.js`: copia del juego para jugar sin conexión.
 - `tests/core.test.mjs`: pruebas de las reglas con `node --test`.
@@ -159,4 +193,5 @@ Sigue siendo un juego web: el acceso no lo convierte en una aplicación nativa. 
 - `assets/`: imágenes del juego; `assets/icons/` contiene los iconos.
 - `tools/make_icons.py`: genera los iconos a partir de `pond.webp` y `frogs-clang.png`.
 - `tools/montar_poses.py`, `tools/montar_ambiente.py`, `tools/montar_zumbon.py` y `tools/montar_cine.py`: preparan los dibujos de las poses, del escenario, de Don Zumbón y de las viñetas (ver `docs/DIBUJOS.md`).
+- `tools/componer_musica.py` y `tools/musica/`: componen y graban la banda sonora (ver «Banda sonora de cuento»).
 - `.nojekyll` y `.gitignore`: configuración básica del repositorio.

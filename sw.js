@@ -1,12 +1,12 @@
 // Charca Brava · service worker para jugar sin conexión.
 // Red primero (así cada versión nueva llega en cuanto hay conexión) y,
 // si falla, la copia guardada. Solo archivos del propio juego.
-const CACHE = 'charca-brava-cine-1';
+const CACHE = 'charca-brava-banda-1';
 const FILES = [
-  './', './index.html', './style.css?v=duelo-6', './game.mjs?v=duelo-11',
+  './', './index.html', './style.css?v=duelo-6', './game.mjs?v=duelo-12',
   './core.mjs?v=duelo-2', './frog-animation.mjs?v=vivo-1', './combat-visuals.mjs?v=duelo-3', './profile.mjs',
   './pond-depth.mjs', './pond-painter.mjs?v=vivo-1', './menu-scene.mjs?v=vivo-2', './victory-card.mjs?v=duelo-11',
-  './fx.mjs?v=blade-1', './sword-timing.mjs', './ambient.mjs?v=vivo-2', './music.mjs?v=audio-trial-1', './phone-audio.mjs', './buffered-phone-fx.mjs', './phone-clips.mjs', './assets/audio/combat-buffer.wav', './manifest.webmanifest',
+  './fx.mjs?v=blade-1', './sword-timing.mjs', './ambient.mjs?v=vivo-2', './music.mjs?v=banda-1', './soundtrack.mjs', './phone-audio.mjs?v=banda-1', './buffered-phone-fx.mjs', './phone-clips.mjs', './assets/audio/combat-buffer.wav', './manifest.webmanifest',
   './eclipse.mjs', './duel-actors.mjs?v=duelo-11', './duel-rig.mjs?v=duelo-11', './assets/solar-poses-up.webp?v=poses-6', './assets/lunar-poses-up.webp?v=poses-6', './assets/frog-fallen.webp', './assets/frog-kneel.webp', './assets/frog-ascend.webp', './assets/diving-beetle.webp', './eclipse-shots.mjs', './eclipse-scene.mjs?v=duelo-11', './boss-fx.mjs?v=duelo-11', './duel-fx.mjs?v=duelo-11', './assets/royal-beetle.webp', './assets/eclipse-beetle.webp', './assets/eclipse-crown.webp', './assets/solar.webp', './assets/lunar.webp',
   './assets/menu-moon.webp?v=amb-1', './assets/cosmos-sun.webp?v=amb-1', './assets/cosmos-moon.webp?v=amb-1', './assets/front-left.webp?v=amb-1', './assets/front-right.webp?v=amb-1',
   './assets/lotus-closed.webp?v=amb-1', './assets/lotus-half.webp?v=amb-1', './assets/lotus-open.webp?v=amb-1',
@@ -18,7 +18,9 @@ const FILES = [
 ];
 
 const AUDIO = [
-  'wave-1','wave-2','wave-3','wave-4','wave-5','wave-6','intro','boss','boss-rage',
+  // Banda sonora (tools/componer_musica.py): las mismas pistas que lista soundtrack.mjs.
+  'menu','prologo','oleadas-1','oleadas-2','oleadas-3','jefe-entrada','jefe','jefe-furia',
+  'eclipse-renace','eclipse','victoria','epilogo','derrota',
   'fx-ready','fx-silent','fx-swing','fx-cut','fx-plate','fx-hit','fx-armor','fx-perfect','fx-damage',
   'fx-shield','fx-croak','fx-thunder','fx-boss','fx-power','fx-win'
 ].map(name=>'./assets/audio/'+name+'.m4a');
