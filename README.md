@@ -13,6 +13,16 @@ Esta rama contiene la versión revisada de Charca Brava: seis oleadas, primer du
 
 Para jugar desde el código, sirve la raíz con `python3 -m http.server 8000` y abre `http://localhost:8000`. Añade `?prueba=final` para activar una prueba del combate final que no guarda récords ni medallas. Para verificar el código: `node --test tests/*.mjs`.
 
+## Novedades: Don Zumbón épico
+
+Solo presentación: las reglas, los tiempos y las pruebas del duelo no cambian.
+
+- **Primer duelo** (`duel-fx.mjs`): Don Zumbón se agacha y se echa atrás antes de embestir, con los ojos y el cuerno encendidos. Al embestir deja una estela de siluetas, líneas de velocidad y agua levantada. Choca contra la espada con un destello, y la hoja rechina contra la armadura mientras empuja. Cada golpe lo hace retroceder con un muelle: destello blanco, chispas y escamas de caparazón. Al bloquearlo se marea con estrellas, y en la fase 2 ruge, echa vapor y se tiñe de rojo. El último golpe estalla en luz antes de la transformación.
+- **Eclipse** (`boss-fx.mjs`): el cielo tiene un eclipse con corona, rayos de luz y reflejo en el agua. Hay cámara dinámica (anticipación, golpe y temblor), luz de contorno, alas con estela y destellos en el cuerno. Las ondas reúnen energía antes de salir. Los contraataques muestran tajos en cruz, chispas y escombros, y los fallos, salpicaduras. La escena de la transformación tiene rótulos de cine («FORMA ECLIPSE», «SOLAR Y LUNAR») y columnas de luz.
+- **Golpe final**: cámara lenta solo cuando ya no hay nada que pulsar. Don Zumbón brilla, estalla en luz, cae al agua y la corona vuela hasta Solar y Lunar mientras amanece.
+- Con «Reducir movimiento» activado no hay temblores, retrocesos ni estelas, y los destellos son suaves.
+- **Rendimiento en iPhone**: sin `shadowBlur` ni filtros. Las siluetas y contornos se calculan una sola vez a baja resolución, y la viñeta de los duelos es una capa CSS que compone la GPU.
+
 ## Novedades (versión 6): espectáculo
 
 - **Entrada de cine de Don Zumbón**: franjas de cine, la interfaz se aparta, la cámara se acerca, cae un relámpago y el jefe se desploma desde el cielo con onda expansiva antes de que empiece el duelo. Durante la entrada no puede atacar ni recibir golpes, y el reloj del duelo no corre.
@@ -86,6 +96,7 @@ Sigue siendo un juego web: el acceso no lo convierte en una aplicación nativa. 
 - `game.mjs`: controles, sonido y coordinación de la pantalla.
 - `core.mjs`: reglas, oleadas, mejoras y jefe final.
 - `frog-animation.mjs` y `combat-visuals.mjs`: animaciones y dibujo de personajes.
+- `duel-fx.mjs` y `boss-fx.mjs`: dirección visual del primer duelo y del Eclipse (cámara, poses, luces y partículas).
 - `fx.mjs`: efectos (partículas, tajos, impactos, ondas, textos flotantes y destellos).
 - `ambient.mjs`: escenario vivo (agua, luna, niebla, peces, luciérnagas, lluvia y tormenta).
 - `music.mjs`: música generada en tiempo real con Web Audio.

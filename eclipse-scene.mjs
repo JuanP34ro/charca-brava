@@ -1,6 +1,8 @@
 import { GOLD, playerPose, duelPosePoints, bladeIntersection, crossPlan, divePose, paintFrogSprite, paintDiveSprite, bladeStreak } from './duel-actors.mjs';
+import { DIVE_RIG } from './duel-rig.mjs';
 import { drawGlow as glowUnsafe } from './fx.mjs?v=blade-1';
 import { eclipseGeometry, eclipseShot, clamp, ease, mix, quad, point } from './eclipse-shots.mjs';
+import { silhouette, starLines, COLORS } from './boss-fx.mjs';
 export { eclipseGeometry, eclipseShot };
 
 function drawGlow(ctx,...args){ctx.save();glowUnsafe(ctx,...args);ctx.restore();}
@@ -109,24 +111,75 @@ const BODY=[[77,364],[76,310],[113,280],[128,258],[147,235],[163,219],[182,205],
 const WING_L=[[-3,44],[176,43],[172,136],[173,172],[184,204],[163,222],[146,239],[115,285],[-3,289]];
 const WING_R=[[366,135],[391,118],[418,89],[443,46],[597,45],[595,291],[482,279],[464,242],[443,215],[426,190],[409,165],[393,148]];
 const geom={width:590,height:364,hinges:[[177,173],[413,165]]};
-function wing(ctx,img,extent,clock,i,motion) {
-  const [x,y]=geom.hinges[i], dir=i?1:-1;
-  const flutter=motion?Math.sin(clock*22+(i*.7))*.047:0;
-  ctx.save();ctx.translate(x,y);
-  ctx.rotate(dir*((1-extent)*.31+flutter*.40));
-  ctx.scale(.11+extent*(.89+flutter),.77+.23*extent+flutter*.85);
-  ctx.translate(-x,-y);
-  path(ctx,i?WING_R:WING_L);ctx.clip();ctx.drawImage(img,0,0,geom.width,geom.height);ctx.restore();
+const EYES=[[239,211],[306,212]];
+const HORN=[[258,170],[247,128],[250,82],[266,36],[295,6]];
+const RIM=[[-4,-6],[4,-6]];
+/** Una parte del dibujo recortada: contorno de luz detrás, dibujo y destello encima. */
+function part(ctx,img,poly,look){
+  path(ctx,poly);ctx.clip();
+  const a=ctx.globalAlpha;
+  if(look?.rimA>.01){
+    const sil=silhouette(img,look.rim);
+    if(sil){ctx.globalAlpha=a*clamp(look.rimA);for(const [ox,oy] of RIM)ctx.drawImage(sil,ox,oy,geom.width,geom.height);ctx.globalAlpha=a;}
+  }
+  ctx.drawImage(img,0,0,geom.width,geom.height);
+  if(look?.flash>.01){
+    const sil=silhouette(img,look.flashRgb);
+    if(sil){ctx.globalAlpha=a*clamp(look.flash);ctx.drawImage(sil,0,0,geom.width,geom.height);ctx.globalAlpha=a;}
+  }
 }
-function beetle(ctx,img,b,e,g,clock,moving){
+function wing(ctx,img,extent,clock,i,look,phase=0,ghost=false) {
+  const [x,y]=geom.hinges[i], dir=i?1:-1;
+  const hz=look?.flap||0;
+  const flap=hz?Math.sin(clock*hz*TAU+i*.5+phase):0;
+  ctx.save();ctx.translate(x,y);
+  ctx.rotate(dir*((1-extent)*.31-flap*.13*extent));
+  ctx.scale(.11+extent*(.89+flap*.05),.77+.23*extent+flap*.14*extent);
+  ctx.translate(-x,-y);
+  if(ghost){path(ctx,i?WING_R:WING_L);ctx.clip();ctx.drawImage(img,0,0,geom.width,geom.height);}
+  else part(ctx,img,i?WING_R:WING_L,look);
+  ctx.restore();
+}
+function hornGlint(ctx,clock,look,base=1){
+  const cycle=2.8,q=((clock%cycle)/.38);
+  ctx.save();ctx.globalCompositeOperation='lighter';
+  if(q<1){
+    const f=q*(HORN.length-1),k=Math.min(HORN.length-2,Math.floor(f)),u=f-k;
+    const x=mix(HORN[k][0],HORN[k+1][0],u),y=mix(HORN[k][1],HORN[k+1][1],u);
+    glowUnsafe(ctx,'255,240,190',x,y,26,.9*base*Math.sin(q*Math.PI),.3);
+  }
+  if(look.ting>.02){
+    const [x,y]=HORN[HORN.length-1];
+    ctx.globalAlpha=1;
+    glowUnsafe(ctx,COLORS.gold,x,y,70*look.ting,look.ting*base,.25);
+    starLines(ctx,x,y,90*look.ting,7,'rgba(255,250,225,'+clamp(look.ting*base)+')');
+  }
+  ctx.restore();
+}
+function beetle(ctx,img,b,e,g,clock,moving,look){
   if(!has(img)||b.alpha<.009)return false;
+  look=look||{flap:moving?5.5:0,dx:0,dy:0,rot:0,sx:1,sy:1,rimA:0,flash:0,eyeA:.5,eye:COLORS.gold,ting:0};
   const sc=b.size/geom.width;
   ctx.save();
-  ctx.translate(b.x,b.y);ctx.scale(sc,sc*.91);
+  ctx.translate(b.x+look.dx,b.y+look.dy);ctx.rotate(look.rot);ctx.scale(sc*look.sx,sc*.91*look.sy);
   ctx.translate(-geom.width/2,-geom.height);
   ctx.globalAlpha*=b.alpha;
-  wing(ctx,img,b.wings,clock,0,moving);wing(ctx,img,b.wings,clock,1,moving);
-  ctx.save();path(ctx,BODY);ctx.clip();ctx.drawImage(img,0,0,geom.width,geom.height);ctx.restore();
+  const base=ctx.globalAlpha;
+  if(look.flap&&b.wings>.3){
+    // Estela del aleteo: dos alas fantasma desfasadas dan sensación de velocidad.
+    ctx.globalAlpha=base*.22;
+    for(const ph of [-1.15,1.15]){wing(ctx,img,b.wings,clock,0,look,ph,true);wing(ctx,img,b.wings,clock,1,look,ph,true);}
+    ctx.globalAlpha=base;
+  }
+  wing(ctx,img,b.wings,clock,0,look);wing(ctx,img,b.wings,clock,1,look);
+  ctx.save();part(ctx,img,BODY,look);ctx.restore();
+  // Ojos encendidos
+  if(look.eyeA>.02){
+    ctx.save();ctx.globalCompositeOperation='lighter';
+    for(const [x,y] of EYES){glowUnsafe(ctx,look.eye,x,y,30,base*look.eyeA*.8,.25);glowUnsafe(ctx,'255,255,235',x,y,9,base*look.eyeA*.9,.5);}
+    ctx.restore();
+  }
+  if(moving)hornGlint(ctx,clock,look,base);
   ctx.restore();
   return true;
 }
@@ -235,19 +288,67 @@ function diveEffects(ctx,d,e,g,moving,front) {
   }
 }
 
-function spell(ctx,s,e,g,l,moving,anchors){
+/** Esfera de energía del eclipse: núcleo oscuro con una corona muy brillante y remolinos de luz. */
+function orb(ctx,at,r,rgb,clock,dark=true,alpha=1){
+  if(r<=.5||alpha<=.01)return;
+  ctx.save();ctx.globalCompositeOperation='lighter';
+  glowUnsafe(ctx,rgb,at.x,at.y,r*3.6,.65*alpha,.18);
+  glowUnsafe(ctx,rgb,at.x,at.y,r*1.9,alpha,.5);
+  ctx.lineCap='round';
+  for(let i=0;i<3;i++){
+    const a=clock*(6+i*2.3)*(i%2?-1:1)+i*2.1;
+    ctx.globalAlpha=.9*alpha;ctx.strokeStyle=rgba(i?rgb:'255,250,235',1);ctx.lineWidth=Math.max(1,r*(i?.15:.09));
+    ctx.beginPath();ctx.arc(at.x,at.y,r*(1.05+i*.17),a,a+1.4+i*.3);ctx.stroke();
+  }
+  if(dark){
+    ctx.globalCompositeOperation='source-over';
+    const core=ctx.createRadialGradient(at.x,at.y,0,at.x,at.y,r*.62);
+    core.addColorStop(0,'rgba(12,3,24,1)');core.addColorStop(.7,'rgba(30,8,52,.92)');core.addColorStop(1,'rgba(60,20,90,0)');
+    ctx.globalAlpha=alpha;ctx.fillStyle=core;ctx.beginPath();ctx.arc(at.x,at.y,r*.62,0,TAU);ctx.fill();
+    ctx.globalCompositeOperation='lighter';ctx.strokeStyle=rgba('255,248,235',.8*alpha);ctx.lineWidth=Math.max(1,r*.05);
+    ctx.beginPath();ctx.arc(at.x,at.y,r*.52,0,TAU);ctx.stroke();
+  } else glowUnsafe(ctx,'255,255,250',at.x,at.y,r*.9,alpha,.7);
+  ctx.restore();
+}
+/** Luz y sombra que la energía proyecta sobre el nenúfar. */
+function padLight(ctx,at,g,r,rgb,strength){
+  if(strength<=.01)return;
+  const y=Math.max(at.y+r,g.y-g.size*.02);
+  contactShadow(ctx,at.x,y,r*1.4,r*.35,.35*strength);
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.translate(at.x,y);ctx.scale(1,.3);
+  glowUnsafe(ctx,rgb,0,0,r*4,.4*strength,.1);ctx.restore();
+}
+/** Estela gruesa que sigue una curva cuadrática hasta el punto actual. */
+function beam(ctx,a,c,b,from,to,rgb,width,alpha){
+  if(to-from<.005||alpha<=.01)return;
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';ctx.lineJoin='round';
+  const n=10,pts=[];
+  for(let i=0;i<=n;i++)pts.push(quad(a,c,b,mix(from,to,i/n)));
+  for(const [w,col,al] of [[width*2.2,rgb,.25],[width,rgb,.6],[width*.35,'255,255,245',.95]]){
+    ctx.strokeStyle=rgba(col,al*alpha);ctx.lineWidth=w;
+    ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function spell(ctx,s,e,g,l,moving,anchors,clock=0){
   const ready=e.phase==='window', counter=e.phase==='counter', miss=e.phase==='miss';
   if(!s.story&&e.move==='dive')return;
   const stagedClash=e.diveMoves&&!s.story?crossPlan(g,e.contactAt).point:g.meeting;
   const real=counter&&anchors.left&&anchors.right?bladeIntersection(anchors.left,anchors.right):null;
   const actualMeet=counter?stagedClash:g.meeting;
-  if(s.incoming>0&&!counter&&!miss){
-    const t=s.incoming, at=quad(s.origin,s.mid,stagedClash,t);
-    const rgb=ready?gold:lilac;
-    const base=ready? .86 : s.story ? .88 : .40;
-    const behind=quad(s.origin,s.mid,stagedClash,Math.max(0,t-.11));
-    ribbon(ctx,behind,point(behind,at,.5),at,rgb,ready?5:3,base*.57);
-    wave(ctx,at,g.size*(.09+.36*t),rgb,base,.26);
+  // En la historia, la esfera llega a las ranas justo cuando reciben el golpe (4,85 s) y estalla.
+  const storyOrb=s.story?(s.t>=4.35&&s.t<4.9?ease((s.t-4.35)/.5):0):1;
+  if(s.incoming>0&&storyOrb>0&&!counter&&!miss){
+    // En la carga, la esfera nace en el cuerno y crece antes de salir.
+    let t=s.story?storyOrb:s.incoming,form=1;
+    if(!s.story&&e.phase==='charge'){form=ease(s.p/.55);t=s.p<.5?0:(s.p-.5)/.5*.33;}
+    const at=quad(s.origin,s.mid,stagedClash,t);
+    const rgb=ready?gold:e.enraged&&!s.story?'255,104,170':lilac;
+    const r=g.size*(.05+.1*t)*(.3+.7*form)*(moving?1+.06*Math.sin(clock*17):1);
+    padLight(ctx,at,g,r,rgb,t);
+    beam(ctx,s.origin,s.mid,stagedClash,Math.max(0,t-.22),t,rgb,r*.9,.55*form);
+    orb(ctx,at,r,rgb,clock,true,1);
     if(ready){
       const ring=6+(1-s.p)*7;
       star(ctx,at,ring,gold,1);
@@ -284,9 +385,9 @@ function spell(ctx,s,e,g,l,moving,anchors){
   if(counter&&(!e.diveMoves||e.t>=e.contactAt)){
     const p=e.diveMoves?ease((e.t-e.contactAt)/.54):s.returnProgress, recoil=ease((s.p-.60)/.41);
     const q=quad(actualMeet,s.returnMid,s.impact,p);
-    const behind=quad(actualMeet,s.returnMid,s.impact,Math.max(0,p-.29));
-    ribbon(ctx,behind,point(behind,q,.6),q,pearl,6.8,.57*(1-recoil));
-    wave(ctx,q,g.size*(.11+.15*p),pearl,.97*(1-recoil),.29);
+    // La onda devuelta: un cometa blanco y dorado con estela gruesa.
+    beam(ctx,actualMeet,s.returnMid,s.impact,Math.max(0,p-.5),p,gold,g.size*.07,1-recoil);
+    orb(ctx,q,g.size*(.07+.04*p),gold,clock,false,1-recoil);
     star(ctx,q,8+(1-p)*6,'246,254,255',1-recoil);
     if(real&&e.t<(e.contactAt+.12))star(ctx,real,7+(1-p)*4,'245,251,255',1-p);
     if(e.t>=(e.damageAt??.70)){
@@ -305,10 +406,57 @@ function spell(ctx,s,e,g,l,moving,anchors){
   }
 }
 
-export function drawEclipse(ctx,e,l,sprites,{clock,moving,cache,source,drawOriginal,drawShell,drawTrueFallback}){
+/** Imágenes fantasma y líneas de velocidad del picado. */
+function diveBlur(ctx,img,e,g,s,clock,moving,d){
+  if(!moving||!has(img)||!d||d.alpha<.05)return;
+  const fast=e.phase==='window'||e.phase==='miss'||(e.phase==='counter'&&e.t<e.contactAt+.02);
+  if(!fast)return;
+  const sil=silhouette(img,e.enraged?'255,110,170':'200,140,255');
+  let prev=d;
+  ctx.save();ctx.globalCompositeOperation='lighter';
+  for(let k=1;k<=4;k++){
+    const t=e.t-k*.035;
+    if(t<0)break;
+    const q=divePose({...e,t},g,s,clock,false);
+    if(!q)break;
+    ctx.globalAlpha=d.alpha*.3*(1-k/5);
+    ctx.drawImage(sil,q.horn.x-q.w*DIVE_RIG.horn[0],q.horn.y-q.h*DIVE_RIG.horn[1],q.w,q.h);
+    prev=q;
+  }
+  // Líneas de velocidad en la dirección del movimiento.
+  const dx=d.horn.x-prev.horn.x,dy=d.horn.y-prev.horn.y,len=Math.hypot(dx,dy);
+  if(len>2){
+    const ux=dx/len,uy=dy/len;
+    ctx.lineCap='round';
+    for(let i=0;i<7;i++){
+      const off=(Math.sin(i*12.3+Math.floor(clock*20))*.5)*d.h*.9;
+      const along=d.w*(.35+.5*((i*.37)%1));
+      const x=d.horn.x-ux*along*.3+(-uy)*off+d.w*.35,y=d.horn.y-uy*along*.3+ux*off-d.h*.4;
+      const l=len*(1.5+i%3);
+      ctx.globalAlpha=.35*d.alpha;ctx.strokeStyle='rgba(235,225,255,1)';ctx.lineWidth=1.5+i%2;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-ux*l,y-uy*l);ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+function paintDive(ctx,img,d,look){
+  if(!has(img)||!d||d.alpha<.005)return;
+  const x=d.horn.x-d.w*DIVE_RIG.horn[0],y=d.horn.y-d.h*DIVE_RIG.horn[1];
+  ctx.save();ctx.globalAlpha*=d.alpha;
+  const a=ctx.globalAlpha;
+  if(look?.rimA>.01){const sil=silhouette(img,look.rim);if(sil){ctx.globalAlpha=a*clamp(look.rimA);for(const [ox,oy] of RIM)ctx.drawImage(sil,x+ox*.6,y+oy*.6,d.w,d.h);ctx.globalAlpha=a;}}
+  ctx.drawImage(img,x,y,d.w,d.h);
+  if(look?.flash>.01){const sil=silhouette(img,look.flashRgb);if(sil){ctx.globalAlpha=a*clamp(look.flash);ctx.drawImage(sil,x,y,d.w,d.h);}}
+  ctx.restore();
+}
+
+export function drawEclipse(ctx,e,l,sprites,{clock,moving,cache,source,drawOriginal,drawShell,drawTrueFallback,director=null}){
   const g=eclipseGeometry(l,source), s=eclipseShot(e,g,{clock,moving,source});
+  const view=director?.view||null;
+  const ending=Boolean(director?.finisher);
   ctx.save();
   weightedPad(ctx,l,g,s,cache);
+  if(view)director.drawSky(ctx,view,clock);
   if(s.story&&s.t>5.75&&s.t<9.70){
     const dim=ease((s.t-5.75)/.63)*(1-ease((s.t-8.58)/1.12));
     ctx.fillStyle=rgba('5,10,28',dim*.69);ctx.fillRect(-2,-2,l.width+4,l.height+4);
@@ -316,7 +464,8 @@ export function drawEclipse(ctx,e,l,sprites,{clock,moving,cache,source,drawOrigi
   // Draw water plane first, then the airborne boss, then the actors on the leaf.
   shellShadow(ctx,s,g);
   const finalFall=e.phase==='counter'&&e.hp===0;
-  const b=s.boss, d=finalFall&&e.move==='wave'?null:divePose(e,g,s,clock,moving);
+  const b=ending?{...s.boss,alpha:0}:s.boss, d=ending||(finalFall&&e.move==='wave')?null:divePose(e,g,s,clock,moving);
+  const look=view?director.bossLook(e,s,clock):null;
   if(d&&d.alpha>0.01){
     reflection(ctx,sprites.eclipseBoss,{...b,alpha:d.defeated?0:b.alpha*(1-d.alpha)},g,clock,moving);
     diveEffects(ctx,d,e,g,moving,false);
@@ -327,7 +476,7 @@ export function drawEclipse(ctx,e,l,sprites,{clock,moving,cache,source,drawOrigi
     const show=d?(d.defeated?0:b.alpha*(1-d.alpha)):b.alpha;
     const rgb=e.phase==='window'?gold:e.enraged?'185,92,252':'145,99,235';
     drawGlow(ctx,rgb,b.x,b.y-b.size*.26,b.size*.63,(e.phase==='window' ? .22 : .39)*show,.03);
-    if(show>.009 && !beetle(ctx,sprites.eclipseBoss,{...b,alpha:show},e,g,clock,moving))drawTrueFallback(show,b);
+    if(show>.009 && !beetle(ctx,sprites.eclipseBoss,{...b,alpha:show},e,g,clock,moving,look))drawTrueFallback(show,b);
     if(s.story&&s.t>=3.29&&s.t<4.64){
       const pin={x:b.x-b.size*.071,y:b.y-b.size*.50};
       const f=ease((s.t-3.29)/.48)*(1-ease((s.t-4.1)/.54));
@@ -335,12 +484,23 @@ export function drawEclipse(ctx,e,l,sprites,{clock,moving,cache,source,drawOrigi
       star(ctx,pin,12,gold,.82*f);
     }
   }
-  if(d)paintDiveSprite(ctx,sprites.divingBoss,d);
+  if(d){
+    diveBlur(ctx,sprites.divingBoss,e,g,s,clock,moving,d);
+    if(look)paintDive(ctx,sprites.divingBoss,d,look);
+    else paintDiveSprite(ctx,sprites.divingBoss,d);
+  }
+  if(director&&!ending){
+    // Pose del jefe en este fotograma: el golpe final la toma para su caída.
+    const img=d&&d.alpha>.5?sprites.divingBoss:sprites.eclipseBoss;
+    director.lastBoss=d&&d.alpha>.5?{img,x:d.horn.x+d.w*.5,y:d.horn.y+d.h*.02,w:d.w,h:d.h,dive:d}
+      :{img,x:s.boss.x,y:s.boss.y,w:s.boss.size,h:s.boss.size*geom.height/geom.width*.91,dive:null};
+  }
   const splashAt=d?.defeated ? .86:(e.damageAt??.70)+.25;
-  if(finalFall&&e.t>splashAt){
+  if(finalFall&&e.t>splashAt&&!ending){
     const f=ease((e.t-splashAt)/.29);
     padRings(ctx,d?.shadow??{x:b.x,y:b.shadowY},g.size*(.30+f*.42),.78*(1-f),clock);
   }
+  if(ending)director.drawFinisher(ctx,view,sprites,clock);
   if(s.original>.005){
     const padDy=s.padKick*g.size*.007;
     drawOriginal(s.original,'left',padDy);
@@ -365,7 +525,8 @@ export function drawEclipse(ctx,e,l,sprites,{clock,moving,cache,source,drawOrigi
   }
   starLanes(ctx,g,l,s,moving);
   const anchors=heroes(ctx,s,e,g,sprites,clock,moving,drawOriginal);
-  spell(ctx,s,e,g,l,moving,anchors);
+  spell(ctx,s,e,g,l,moving,anchors,clock);
   if(d)diveEffects(ctx,d,e,g,moving,true);
+  if(view)director.drawFront(ctx,view,clock);
   ctx.restore();
 }

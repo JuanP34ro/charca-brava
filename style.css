@@ -482,3 +482,14 @@ body[data-eclipse-phase="window"] .attack-button[data-primed="true"]{border-colo
   body[data-stage="eclipse"] .eclipse-window{height:4px;margin-top:4px}
 }
 body[data-eclipse-phase="window"] .eclipse-hud p{color:#fff3bc}
+/* Golpe final del Eclipse: la victoria espera a que caiga Don Zumbón y la corona se pose. */
+body[data-stage="eclipse"][data-state="won"] #result-screen{animation:result-reveal .6s 3s both}
+@media(prefers-reduced-motion:reduce){body[data-stage="eclipse"][data-state="won"] #result-screen{animation:result-reveal .35s 1.2s both}}
+/* Al terminar la presentación del jefe, el título se va rápido para no pisar «¡EN GUARDIA!». */
+body[data-stage="boss"] .chapter-banner:not(.show){transition-duration:.08s}
+/* Viñeta de los duelos con Don Zumbón: en CSS para que la componga la GPU (antes se pintaba en el lienzo). */
+.scene-vignette::before{content:"";position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse 80% 75% at 50% 45%,transparent 45%,rgba(4,2,16,.62) 100%);transition:opacity .6s}
+body[data-boss-grade="duel"] .scene-vignette::before{opacity:.6}
+body[data-boss-grade="rage"] .scene-vignette::before{opacity:.85}
+body[data-boss-grade="eclipse"] .scene-vignette::before{opacity:.85}
+body[data-boss-grade="dawn"] .scene-vignette::before{opacity:.35;transition-duration:2s}

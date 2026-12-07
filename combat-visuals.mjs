@@ -356,14 +356,20 @@ export function drawBoss(ctx, boss, layout = {}, options = {}) {
   }
 
   const flash = clamp(number(boss.hitFlash) / 0.18, 0, 1);
-  ctx.translate(p.x, p.y); ctx.rotate(p.rotation);
+  // `look`: pose extra de la dirección del duelo (retroceso, agacharse, estirarse).
+  const look = options.look;
+  ctx.translate(p.x + (look ? number(look.dx) : 0), p.y + (look ? number(look.dy) : 0));
+  ctx.rotate(p.rotation + (look ? number(look.rot) : 0));
+  if (look) { const foot = p.drawSize * 0.4; ctx.translate(0, foot); ctx.scale(number(look.sx, 1), number(look.sy, 1)); ctx.translate(0, -foot); }
   const breathe = 1 + Math.sin(clock * 4.5) * 0.015;
   ctx.scale(p.mirror * breathe * (1 + flash * 0.07), breathe * (1 - flash * 0.08));
   const tint = flash > 0 ? { rgb: '255,246,205', amount: flash * 0.8 }
     : enraged ? { rgb: '255,60,40', amount: 0.14 + 0.08 * Math.sin(clock * 9) } : null;
   if (options.royal?.naturalWidth) {
     const img=options.royal,w=p.drawSize*1.12,h=w*img.naturalHeight/img.naturalWidth;
-    ctx.drawImage(img,-w/2,-h*.54,w,h);
+    // `paint`: la dirección del duelo pinta el dibujo con luz de contorno, destellos y ojos.
+    if (options.paint) options.paint(ctx,img,-w/2,-h*.54,w,h,p);
+    else ctx.drawImage(img,-w/2,-h*.54,w,h);
   } else if (!atlasCell(ctx, options.atlas, 'boss', p.drawSize, tint)) fallbackBug(ctx, 'boss', p.drawSize, clock);
   ctx.restore();
 

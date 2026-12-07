@@ -1,7 +1,9 @@
 import { drawEclipse, eclipseGeometry, eclipseShot } from './eclipse-scene.mjs';
+import { BossDirector } from './boss-fx.mjs';
+import { DuelDirector } from './duel-fx.mjs';
 import { GameModel, DIFFICULTIES, POWER_NAMES, WAVE_SECONDS, ROUND_SECONDS, UPGRADES } from './core.mjs?v=duelo-2';
 import { drawFrogTeam, drawWaveBladeTrail, waveSword, ATTACK_DURATION, HURT_DURATION, SUPER_DURATION, POWER_DURATION } from './frog-animation.mjs?v=pond-1';
-import { enemyScreenPosition, drawCombatEnemy, bossScreenPosition, drawBoss, drawArenaAccents } from './combat-visuals.mjs?v=duelo-2';
+import { enemyScreenPosition, drawCombatEnemy, bossScreenPosition, drawBoss, drawArenaAccents } from './combat-visuals.mjs?v=duelo-3';
 import { icon, PERK_ICONS, MEDALS, readProfile, recordRun } from './profile.mjs';
 import { Effects, drawGlow } from './fx.mjs?v=blade-1';
 import { Ambient } from './ambient.mjs';
@@ -47,6 +49,12 @@ const timers = { hurt: 0, hurtLeft: 0, hurtRight: 0, super: 0, power: 0, wink: 0
 const freshTimers = new Set();
 function triggerTimer(name, duration) { timers[name] = duration; freshTimers.add(name); }
 const fx = new Effects(), ambient = new Ambient();
+// Dirección del combate final: recibe una copia de cada evento del juego.
+const director = new BossDirector();
+// Primer duelo: misma idea que el Eclipse (solo presentación), con la pose del escarabajo real.
+const duel = new DuelDirector();
+const drainGameEvents = game.drainEvents.bind(game);
+game.drainEvents = () => duel.observe(director.observe(drainGameEvents()));
 const fallen = [];
 let hitStop = 0;
 const pointerHolds = new Map(), keyHolds = new Set();
@@ -95,7 +103,16 @@ function resize() {
   canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  measureBossHud();
+  measureBossHud(); measureEclipseHud();
+}
+/** Hueco libre para el duelo final: entre el panel del jefe y los botones. */
+function measureEclipseHud() {
+  const hud = $('eclipse-hud'), controls = $('controls');
+  const box = hud && !hud.hidden ? hud.getBoundingClientRect() : null;
+  // Al terminar el combate el panel se oculta: se conserva la medida para que la cámara no salte.
+  if (box && box.height) director.hudBottom = box.bottom;
+  const pad = controls?.getBoundingClientRect();
+  if (pad && pad.height) director.controlsTop = pad.top;
 }
 /** Dónde tapa el panel del jefe, para que los números no queden debajo. */
 function measureBossHud() {
@@ -709,6 +726,12 @@ function handleEvents() {
       }
       case 'bossDefeated': {
         triggerTimer('victory', 2.5); triggerTimer('super', SUPER_DURATION);
+        if (event.eclipse) {
+          // El estallido ya lo dirige boss-fx.mjs: aquí solo la fiesta.
+          fx.confetti(layout.x, layout.y - 20, 120, 1.1);
+          fx.glows(layout.x, layout.y - layout.size * .1, { count: 24, rgb: '255,226,150', speed: [60, 260] });
+          break;
+        }
         const p = event.eclipse ? {x:layout.x,y:eclipseGeometry(layout).bossFloor-layout.size*.22}
           : game.boss ? bossScreenPosition({ ...game.boss, phase: 'vulnerable' }, layout, clock) : layout;
         fx.impact(p.x, p.y, { rgb: '255,240,190', size: 170, life: 0.5 });
@@ -902,7 +925,7 @@ function updateEclipseUI(e){
   document.body.dataset.eclipseCue=story?e.shown:'';
   const skip=$('skip-eclipse');
   skip.hidden=!(story&&playing);$('eclipse-pause').hidden=skip.hidden;
-  $('eclipse-hud').hidden=!active;
+  if($('eclipse-hud').hidden===active){$('eclipse-hud').hidden=!active;measureEclipseHud();}
   $('croak-button').hidden=Boolean(e);
   $('practice-eclipse').hidden=!previewFinale;
   if(e&&active){
@@ -1263,7 +1286,7 @@ function frame(timestamp) {
     if (!game.eclipse && weather === 'thunder') { sound('thunder'); if (moving()) shake = Math.max(shake, 2); }
   }
   if (frozen) hitStop = Math.max(0, hitStop - dt);
-  else { game.update(dt); handleEvents(); runHeldAttacks(dt); }
+  else { game.update(dt * director.timeScale); handleEvents(); runHeldAttacks(dt); }
   musicTick();
   syncUI();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1274,12 +1297,20 @@ function frame(timestamp) {
   if(game.eclipse){
     shell=game.eclipseShell||{side:'left',hp:1,phase:'vulnerable',phaseTime:0,phaseDuration:1,blocked:true};
     shellOrigin=bossScreenPosition(shell,layout,clock);
-    const shot=eclipseShot(game.eclipse,eclipseGeometry(layout,shellOrigin),{moving:moving(),source:shellOrigin,clock});
+    const geometry=eclipseGeometry(layout,shellOrigin);
+    const shot=eclipseShot(game.eclipse,geometry,{moving:moving(),source:shellOrigin,clock});
+    director.update(running ? dt : 0,{e:game.eclipse,g:geometry,s:shot,layout,moving:moving()});
+    freeze(director.takeFreeze());
     if (shot.camera.zoom>1.001) {
       const cam=shot.camera;
       ctx.translate(cam.x,cam.y);ctx.scale(cam.zoom,cam.zoom);ctx.translate(-cam.x,-cam.y);
     }
-  }
+    director.applyCamera(ctx,layout);
+  } else director.update(0,null);
+  const duelBoss=game.stage==='boss'&&!game.eclipse&&game.boss?.phase!=='defeated'?game.boss:null;
+  duel.update(running ? dt : 0,{boss:duelBoss,layout,clock,moving:moving(),img:sprites.royal});
+  freeze(duel.takeFreeze());
+  if(duelBoss&&duelBoss.phase!=='intro')duel.applyCamera(ctx,layout);
   drawBackground();
   if (running&&!game.eclipse) emitAmbient(dt, layout);
   ctx.save();
@@ -1293,7 +1324,7 @@ function frame(timestamp) {
   fx.drawWater(ctx);
   if(!game.eclipse)drawArenaAccents(ctx,layout,{clock,phase:game.state==='menu'?'menu':game.stage,wave:game.wave,combo:game.combo,energy:game.energy,shield:game.shield,reach:game.reach,boss:game.boss});
   if(game.eclipse){
-    drawEclipse(ctx,game.eclipse,layout,sprites,{clock,moving:moving(),cache:ambient.cache,source:shellOrigin,
+    drawEclipse(ctx,game.eclipse,layout,sprites,{clock,moving:moving(),cache:ambient.cache,source:shellOrigin,director,
       drawOriginal(alpha,side,dy=0){
         ctx.save();ctx.globalAlpha*=alpha;ctx.translate(0,dy);
         const activity={...frogActivity(),alarm:0};
@@ -1328,16 +1359,25 @@ function frame(timestamp) {
   } else {
     if (game.state !== 'menu') {
       drawFallen(layout);
-      if(game.boss) drawBoss(ctx,game.boss,layout,{clock,atlas:sprites.enemies,royal:sprites.royal});
+      if(game.boss){
+        duel.drawBehind(ctx,clock);
+        drawBoss(ctx,game.boss,layout,{clock,atlas:sprites.enemies,royal:sprites.royal,look:duel.look(clock),paint:duel.paint});
+      }
       for (const enemy of game.enemies) drawEnemy(enemy,layout);
     }
     drawFrogs(layout);
   }
   if (intro) drawSpotlight(intro);
+  duel.drawFront(ctx, clock);
   fx.draw(ctx, layout);
   ctx.restore();
   ctx.restore();
   ambient.drawWeather(ctx, clock, !moving());
+  if (game.eclipse) director.drawGrade(ctx, width, height);
+  else duel.drawGrade(ctx, width, height);
+  // Viñeta de los duelos con Don Zumbón (CSS, sin coste de dibujo en el lienzo).
+  const grade=game.eclipse ? (director.dawn>.3?'dawn':'eclipse') : duelBoss&&duelBoss.phase!=='intro' ? (duelBoss.enraged?'rage':'duel') : '';
+  if(document.body.dataset.bossGrade!==grade)document.body.dataset.bossGrade=grade;
   drawDanger(layout);
   fx.drawFlash(ctx, width, height, !moving());
   if (iris > 0) drawIris(layout);
