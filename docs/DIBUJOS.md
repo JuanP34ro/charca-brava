@@ -1,6 +1,6 @@
 # Dibujos nuevos para el Eclipse: lista y prompts
 
-**Estado:** ya están en el juego los 4 dibujos imprescindibles (11 imágenes) y la segunda tanda (golpeadas y victoria, 4 imágenes). Los opcionales (5 y 6) siguen pendientes.
+**Estado:** ya están en el juego los 4 dibujos imprescindibles (11 imágenes) y la segunda tanda (golpeadas y victoria, 4 imágenes). Faltan la tercera tanda (Don Zumbón golpeado y derrotado, 2 imágenes) y los opcionales (5 y 6).
 
 Para volver a montarlos, por ejemplo si cambias una pose, ejecuta `python3 tools/montar_poses.py CARPETA_CON_LOS_PNG [OTRA_CARPETA…]`. Crea:
 
@@ -117,6 +117,29 @@ Solar, a stocky olive-green toad warrior with golden armor, an orange cape with 
 Lunar, a slender bright-green frog fencer with big orange eyes, silver armor, a long flowing blue scarf and a thin curved katana with a glowing cyan blade. Three-quarter view facing right. Victory pose: standing light on her toes, katana raised straight up to the sky, other hand open in celebration, big happy smile, eyes looking up, scarf flowing in the wind.
 ```
 
+## Tercera tanda: Don Zumbón golpeado y derrotado
+
+Ahora, cuando aciertas, Don Zumbón solo destella y retrocede; en el golpe final cae al agua con su dibujo de siempre. Con estas 2 poses se vería que le duele cada golpe y que de verdad lo habéis vencido.
+
+- **Referencia:** adjunta `assets/eclipse-beetle.webp` (la Forma Eclipse) y pega el **estilo común** delante.
+- **De frente, con la misma cámara y el mismo encuadre que la referencia:** el escarabajo entero, con las alas abiertas a los lados.
+- **Las alas, separadas del cuerpo**, sin taparlo, como en la referencia. Así puedo recortarlas y seguir moviéndolas. Si salen pegadas al cuerpo, uso el dibujo entero y en esos momentos las alas no aletean.
+- Nombres de archivo: `zumbon-golpeado.png` y `zumbon-derrotado.png`.
+
+### 11. Don Zumbón recibe el golpe
+
+```
+The royal beetle boss from the attached reference: a purple armored beetle with a big golden crescent horn, a small golden crown and translucent violet wings. Exactly the same character, colors, proportions and front view as the reference, same camera and framing. He has just been struck by a glowing golden sword slash coming from below: recoiling backward, head jerked up, eyes squeezed shut, mouth wide open in a pained roar, the golden horn tilted to one side, a bright crack of golden light across the chest armor, the crown knocked crooked but still on his head. Both wings still spread wide to the sides, fully visible and not covering the body.
+```
+
+### 12. Don Zumbón derrotado
+
+```
+The royal beetle boss from the attached reference: a purple armored beetle with a big golden crescent horn and translucent violet wings. Exactly the same character, colors and proportions as the reference, front view, same camera. Defeated and falling backward out of the sky: body tilted back, legs limp and dangling, wings drooping and crumpled at the edges, dizzy spiral eyes, tongue sticking out, the armor cracked with fading violet light leaking from the cracks. He has lost his crown: no crown on his head.
+```
+
+**Sin corona a propósito:** en el juego la corona sale volando sola hacia Solar y Lunar.
+
 ## Opcionales (para lucir más)
 
 ### 5. Don Zumbón renace (1 pose → `eclipse-rebirth.webp`)
@@ -140,6 +163,8 @@ A magical pearl-white crescent moon with a soft cyan glow and a few tiny stars, 
 - **Tiras 1 y 2:** ya no hace falta inclinar la cabeza por código. Solo se añade un pequeño giro en la estocada y en la recuperación.
 - **7 y 8, golpeadas:** cuando fallas, en cuanto las alcanza la onda (o cae el cuerno del picado) retroceden hacia fuera con esta pose; al final vuelven a la guardia con la recuperación.
 - **9 y 10, victoria:** con el estallido de Don Zumbón alzan las armas y dan un saltito; la corona vuela hacia ellas y cae entre las dos.
+- **11, Don Zumbón golpeado** (pendiente): sustituirá a su dibujo durante un instante cada vez que le devolváis la onda o frenéis el picado, con el destello de siempre.
+- **12, Don Zumbón derrotado** (pendiente): en el golpe final, desde que estalla en luz hasta que cae al agua, mientras la corona vuela hacia ellas.
 - **3 y 4, la historia:**
   1. Las ranas quedan tumbadas, con la cabeza hacia fuera.
   2. Cuando salen el sol y la luna, se arrodillan de cara a su compañera.

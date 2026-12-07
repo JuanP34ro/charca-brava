@@ -11,7 +11,9 @@
  * texturas precalculadas y mezcla aditiva, y las siluetas se calculan una vez.
  */
 import { glowSprite } from './fx.mjs?v=blade-1';
-import { crossPlan, forecastSolar } from './duel-actors.mjs?v=duelo-7';
+import { crossPlan, forecastSolar } from './duel-actors.mjs?v=duelo-8';
+/** Número fijo entre 0 y 1 para cada semilla: los destellos cambian de sitio sin parpadear al azar. */
+const hash = k => { const n = Math.sin(k * 12.9898) * 43758.5453; return n - Math.floor(n); };
 
 const TAU = Math.PI * 2;
 const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
@@ -591,31 +593,37 @@ export class BossDirector {
     this.drawWaterGlow(ctx, v, x, r, rgb, vis * (0.8 + 0.5 * sunrise), clock);
   }
 
-  /** Reflejo del eclipse sobre el agua oscura, delante del nenúfar: trazos rotos que brillan. */
+  /** Reflejo del eclipse en el agua oscura, delante del nenúfar: destellos rotos que se mecen con las
+   *  ondas. Varios trazos suaves por fila, de largo y sitio distintos; la columna se abre con la
+   *  perspectiva, nace bajo el nenúfar y se apaga antes de los botones. */
   drawWaterGlow(ctx, v, x, r, rgb, alpha, clock) {
     const { g, layout } = v;
     const y0 = g.pad.y + g.pad.ry * 1.05, y1 = Math.max(y0 + 40, (this.controlsTop || layout.height) - 4);
     if (alpha <= 0.02 || y1 <= y0) return;
+    const t = this.motion ? clock : 0;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     // Resplandor suave de la columna
-    ctx.globalAlpha = 0.28 * alpha;
-    ctx.save(); ctx.translate(x, (y0 + y1) / 2); ctx.scale(r * 1.4 / 32, (y1 - y0) / 64 * 1.1);
+    ctx.globalAlpha = 0.2 * alpha;
+    ctx.save(); ctx.translate(x, (y0 + y1) / 2); ctx.scale(r * 1.25 / 32, (y1 - y0) / 64 * 1.1);
     ctx.drawImage(glowSprite(rgb, 0.1), -32, -32, 64, 64); ctx.restore();
-    // Trazos: más separados y anchos cuanto más cerca (perspectiva)
-    let y = y0, i = 0;
-    while (y < y1 && i < 22) {
+    const dash = glowSprite(rgb, 0.3);
+    let y = y0 + 3, i = 0;
+    while (y < y1 - 3 && i < 28) {
       const q = (y - y0) / (y1 - y0);
-      const n = Math.sin(i * 12.9898 + Math.floor(clock * 5 + i * 0.61) * 78.233) * 43758.5453;
-      const j = n - Math.floor(n);
-      const w = r * (0.35 + 0.9 * j) * (0.7 + q * 1.1);
-      const h = 1.5 + q * 3;
-      const sway = Math.sin(clock * 1.3 + i * 1.7) * r * 0.12;
-      ctx.globalAlpha = alpha * (0.55 - q * 0.35) * (0.45 + j * 0.55);
-      ctx.fillStyle = 'rgb(' + rgb + ')';
-      ctx.beginPath(); ctx.ellipse(x + sway, y, w, h, 0, 0, TAU); ctx.fill();
-      if (j > 0.6) { ctx.fillStyle = 'rgb(255,250,240)'; ctx.globalAlpha *= 0.6; ctx.beginPath(); ctx.ellipse(x + sway + w * 0.2, y, w * 0.35, h * 0.5, 0, 0, TAU); ctx.fill(); }
-      y += 5 + q * 16 + j * 6; i++;
+      const fade = Math.min(1, q * 7) * (1 - q) ** 1.3;
+      const spread = r * (0.22 + q * 0.85);
+      const n = 1 + Math.floor(hash(i + 1.3) * 3);
+      for (let k = 0; k < n; k++) {
+        const a = hash(i * 7.1 + k * 3.3), b = hash(i * 3.7 + k * 9.1);
+        const sway = Math.sin(t * (0.8 + a) + b * 6.3) * r * 0.09;
+        const cx = x + (a - 0.5) * 2 * spread + sway;
+        const w = r * (0.14 + 0.32 * b) * (0.6 + q), h = 2 + q * 4.5;
+        const shimmer = 0.5 + 0.5 * Math.sin(t * (1.5 + 2.2 * b) + a * 9);
+        ctx.globalAlpha = Math.min(1, alpha * fade * (0.34 + 0.56 * shimmer));
+        ctx.drawImage(dash, cx - w, y - h, w * 2, h * 2);
+      }
+      y += 4 + q * 12 + hash(i + 0.5) * 5; i++;
     }
     ctx.restore();
   }

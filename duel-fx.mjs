@@ -12,7 +12,7 @@
  *  - Cámara suave que se acerca al cargar y golpea en los impactos.
  * Rendimiento: sin shadowBlur ni filtros; siluetas precalculadas y brillos en sprite.
  */
-import { BossDirector, COLORS, starLines } from './boss-fx.mjs?v=duelo-7';
+import { BossDirector, COLORS, starLines } from './boss-fx.mjs?v=duelo-8';
 import { bossScreenPosition } from './combat-visuals.mjs?v=duelo-3';
 import { glowSprite } from './fx.mjs?v=blade-1';
 

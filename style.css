@@ -472,10 +472,12 @@ body[data-eclipse-phase="window"] .attack-button[data-primed="true"]{border-colo
 
 /* Keep the gold cue at a fixed size, separate from the airborne silhouette. */
 @media(orientation:portrait){
+  /* En vertical, el panel va abajo, sobre los botones: Don Zumbón queda entero en el cielo. */
   body[data-stage="eclipse"] .eclipse-hud{
-    top:calc(101px + var(--safe-top));padding:8px 11px 8px;
+    top:auto;bottom:calc(92px + var(--safe-bottom));padding:8px 11px 8px;
     width:min(340px,calc(100% - 32px));background:#0d1832ee
   }
+  body[data-stage="eclipse"] .control-hint{display:none}
   body[data-stage="eclipse"] .eclipse-head{line-height:1.04}
   body[data-stage="eclipse"] .eclipse-hud p{margin-top:4px;line-height:1.2}
   body[data-stage="eclipse"] .eclipse-life{height:4px;margin-top:5px}

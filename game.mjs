@@ -1,6 +1,6 @@
-import { drawEclipse, eclipseGeometry, eclipseShot } from './eclipse-scene.mjs?v=duelo-7';
-import { BossDirector } from './boss-fx.mjs?v=duelo-7';
-import { DuelDirector } from './duel-fx.mjs?v=duelo-7';
+import { drawEclipse, eclipseGeometry, eclipseShot } from './eclipse-scene.mjs?v=duelo-8';
+import { BossDirector } from './boss-fx.mjs?v=duelo-8';
+import { DuelDirector } from './duel-fx.mjs?v=duelo-8';
 import { GameModel, DIFFICULTIES, POWER_NAMES, WAVE_SECONDS, ROUND_SECONDS, UPGRADES } from './core.mjs?v=duelo-2';
 import { drawFrogTeam, drawWaveBladeTrail, waveSword, ATTACK_DURATION, HURT_DURATION, SUPER_DURATION, POWER_DURATION } from './frog-animation.mjs?v=pond-1';
 import { enemyScreenPosition, drawCombatEnemy, bossScreenPosition, drawBoss, drawArenaAccents } from './combat-visuals.mjs?v=duelo-3';
@@ -105,14 +105,22 @@ function resize() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   measureBossHud(); measureEclipseHud();
 }
-/** Hueco libre para el duelo final: entre el panel del jefe y los botones. */
+/** Hueco libre para el duelo final: entre el marcador (o el panel del jefe) y los botones (o el panel). */
+let eclipseHudBox = null;
 function measureEclipseHud() {
   const hud = $('eclipse-hud'), controls = $('controls');
   const box = hud && !hud.hidden ? hud.getBoundingClientRect() : null;
   // Al terminar el combate el panel se oculta: se conserva la medida para que la cámara no salte.
-  if (box && box.height) director.hudBottom = box.bottom;
+  if (box && box.height) {
+    // En vertical el panel va abajo, sobre los botones; el cielo empieza bajo el marcador de arriba.
+    const below = box.top > height * 0.5;
+    eclipseHudBox = { top: box.top, bottom: box.bottom, below, sky: below ? $('hud')?.getBoundingClientRect().bottom || 0 : box.bottom };
+  }
   const pad = controls?.getBoundingClientRect();
   if (pad && pad.height) director.controlsTop = pad.top;
+  if (!eclipseHudBox) return;
+  director.hudBottom = eclipseHudBox.sky;
+  if (eclipseHudBox.below) director.controlsTop = Math.min(director.controlsTop || eclipseHudBox.top, eclipseHudBox.top);
 }
 /** Dónde tapa el panel del jefe, para que los números no queden debajo. */
 function measureBossHud() {
@@ -931,13 +939,14 @@ function updateEclipseUI(e){
   if(e&&active){
     const dive=e.move==='dive';
     const labels=dive
-      ? {charge:'Picado del cuerno · prepara a Solar',window:'¡Solar, bloquea el picado!',counter:e.armedHit?'':'¡Cuerno frenado!',miss:'Solar bloquea al destello dorado.'}
+      ? {charge:e.cycle===1?'Picado · al destello, toca Solar':'Picado del cuerno · prepara a Solar',window:'¡Solar, bloquea el picado!',counter:e.armedHit?'':'¡Cuerno frenado!',miss:'Solar bloquea al destello dorado.'}
       : {charge:'Onda del eclipse · prepara las dos',window:e.first?'¡Ahora la otra espada!':'¡Toca las dos espadas, una tras otra!',counter:e.armedHit?(e.crossSent?'¡Espadas cruzadas!':''):'¡Onda devuelta!',miss:'La próxima onda: espera al dorado.'};
     const line=labels[e.phase]||'';
     if(line!==currentFinaleLine){text('eclipse-line',line);currentFinaleLine=line;}
     $('eclipse-life').style.width=e.hp/e.maxHp*100+'%';
     $('eclipse-window').style.width=(e.phase==='window'?Math.max(0,1-e.t/e.duration)*100:0)+'%';
-    text('control-hint',e.phase==='window'?'':e.cycle===1&&e.phase==='charge'?'Al destello, toca Solar.':'');
+    // Las instrucciones van en el panel, junto a los botones.
+    text('control-hint','');
   }
   for(const [side,label] of [['left','SOLAR'],['right','LUNAR']]){
     const b=$('attack-'+side);
