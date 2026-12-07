@@ -13,6 +13,34 @@ Esta rama contiene la versión revisada de Charca Brava: seis oleadas, primer du
 
 Para jugar desde el código, sirve la raíz con `python3 -m http.server 8000` y abre `http://localhost:8000`. Añade `?prueba=final` para activar una prueba del combate final que no guarda récords ni medallas. Para verificar el código: `node --test tests/*.mjs`.
 
+## Novedades: prólogo, epílogo y Don Zumbón con cara
+
+Solo presentación: las reglas, los tiempos y las pruebas del combate no cambian.
+
+- **Prólogo** (`film.mjs`): la primera vez que pulsas JUGAR, antes de la partida, se cuenta cómo empezó todo, en unos 17 segundos.
+  1. «Érase una vez una charca tranquila».
+  2. Llega Don Zumbón con su ejército: «¡Esta charca será mi merienda!».
+  3. Dos ranas de barrio dicen que no.
+  4. Sale «CHARCA BRAVA» y la zambullida de JUGAR lleva a la oleada 1.
+  - Se puede volver a ver desde el menú, en «Historia».
+- **Epílogo**: al vencer al Eclipse, cuando la corona ya está en su sitio, llega el final antes de la tarjeta de puntos.
+  1. Amanece en la charca.
+  2. Las ranas llevan a hombros a Solar y Lunar, que alzan la corona.
+  3. Don Zumbón, pequeño, sin corona y empapado, se queda sin merienda.
+  4. «FIN · Gracias por jugar».
+- **Cómo se ven:** son viñetas pintadas con movimiento de cámara, rótulos de cine, franjas negras y luciérnagas, pétalos o rayos de sol encima. Al empezar y al acabar se funden con la charca viva del juego.
+- **Saltar:** con «Saltar ›» o un toque en cualquier sitio (también Intro, Espacio o Escape). Los toques del primer medio segundo no cuentan, para no saltarla sin querer al pulsar JUGAR.
+- **Carga:** las viñetas (unos 900 KB) se descargan al terminar la pantalla de carga, sin hacerla más lenta. Si una no ha llegado, se ve la charca viva con su rótulo.
+- **Reducir movimiento:** las viñetas se ven quietas, sin luciérnagas, pétalos ni rayos.
+- Lo comprueba `tests/cinematicas.test.mjs`.
+- **Don Zumbón con cara** (tercera tanda y opcional 5 de `docs/DIBUJOS.md`, preparados con `tools/montar_zumbon.py`):
+  - **Golpeado:** tras cada onda devuelta o picado frenado, pone cara de dolor, con la grieta dorada en el pecho, y sigue aleteando.
+  - **Derrotado:** en el golpe final cae con los ojos en espiral y la lengua fuera. La corona sigue en su cabeza, torcida y temblando, hasta que estalla y sale volando hacia Solar y Lunar.
+  - **Renace:** en la historia, al convertirse en Forma Eclipse, sale rugiendo con los brazos abiertos.
+  - Los tres van a la misma escala que su dibujo de siempre, para que no cambie de tamaño. Si un dibujo no carga, se usa el de antes.
+  - Lo comprueba `tests/zumbon-poses.test.mjs`.
+- Versiones: los módulos del duelo pasan a `?v=duelo-11`, la hoja de estilos a `?v=duelo-6`, las viñetas y `film.mjs` llevan `?v=cine-1` y los dibujos de Don Zumbón `?v=zumbon-1`.
+
 ## Novedades: una charca más viva
 
 Solo presentación: las reglas, los tiempos y dónde golpean las espadas no cambian.
@@ -41,7 +69,7 @@ Solo presentación: las reglas, los tiempos y las pruebas del duelo no cambian.
 - **Colocación en Safari (iPhone):** Safari deja unos 660-750 px de alto, así que el duelo usa allí el HUD compacto. Don Zumbón queda siempre entero en pantalla y por debajo de su panel, y salta en arco sobre la espada en vez de quedarse encima de la rana. En el Eclipse, el zoom nunca recorta las alas.
 - **Las ranas atacan a Don Zumbón:** en el Eclipse, Solar y Lunar ya no se lanzan estocadas de lado la una a la otra. Sus dibujos (`solar-poses-up.webp` y `lunar-poses-up.webp`: guardia, preparación, estocada, recuperación, golpeada y victoria) miran y apuntan hacia arriba, a Don Zumbón; en «¡Espadas cruzadas!» las dos estocadas suben y se cruzan por encima de sus cabezas. La esfera de energía baja hasta ese cruce y sale devuelta hacia el jefe. El primer espadazo lanza su hilo de luz hacia la esfera, y Solar recibe el picado con la espada hacia arriba. Lo comprueba `tests/apuntan-al-jefe.test.mjs`.
 - **La historia de la transformación:** tras «¡VICTORIA!», la corona sigue brillando y Don Zumbón renace en Forma Eclipse. Las ranas se asustan y la onda del eclipse las derriba: quedan tumbadas de espaldas y a oscuras, y Don Zumbón se funde en la noche («TODO PARECE PERDIDO…»). Entonces el sol y la luna salen del eclipse («PERO EL UNIVERSO NO LAS ABANDONA»): las ranas se ponen de rodillas, apoyadas en la espada, y miran la luz. El sol y la luna lanzan un rayo a cada una, la luz las eleva, teñidas de oro y de azul, y se transforman en Solar y Lunar. Cada momento tiene su dibujo (`frog-fallen.webp`, `frog-kneel.webp` y `frog-ascend.webp`). Los rótulos se encogen para caber en pantallas estrechas. Lo comprueba `tests/historia-eclipse.test.mjs`. Los dibujos, sus prompts y cómo se montan están en `docs/DIBUJOS.md` (`python3 tools/montar_poses.py CARPETA`).
-- Los módulos que cambian llevan versión en todos los `import` (`?v=duelo-10` los del duelo, `?v=vivo-…` el menú, el escenario y las ranas; los dibujos del escenario, `?v=amb-1`), la hoja de estilos (`?v=duelo-5`) y las tiras de poses (`?v=poses-6`) también, para que Safari no mezcle archivos viejos y nuevos tras una actualización.
+- Los módulos que cambian llevan versión en todos los `import` (`?v=duelo-11` los del duelo, `?v=vivo-…` el menú, el escenario y las ranas; los dibujos del escenario, `?v=amb-1`), la hoja de estilos (`?v=duelo-6`) y las tiras de poses (`?v=poses-6`) también, para que Safari no mezcle archivos viejos y nuevos tras una actualización.
 - **Rendimiento en iPhone**: sin `shadowBlur` ni filtros. Las siluetas y contornos se calculan una sola vez a baja resolución, y la viñeta de los duelos es una capa CSS que compone la GPU.
 
 ## Novedades (versión 6): espectáculo
@@ -122,6 +150,7 @@ Sigue siendo un juego web: el acceso no lo convierte en una aplicación nativa. 
 - `ambient.mjs`: escenario vivo (agua, luna, niebla, peces que nadan y saltan, luciérnagas, libélulas, flores de loto, juncos en primer plano, lluvia y tormenta).
 - `menu-scene.mjs`: menú vivo (luna, vuelo de Don Zumbón, brillo de las espadas y zambullida al pulsar JUGAR).
 - `victory-card.mjs`: escena de Solar y Lunar en la tarjeta de victoria del Eclipse.
+- `film.mjs`: prólogo y epílogo (viñetas, cámara, rótulos y luz).
 - `music.mjs`: música generada en tiempo real con Web Audio.
 - `profile.mjs`: récords y medallas locales.
 - `sw.js`: copia del juego para jugar sin conexión.
@@ -129,5 +158,5 @@ Sigue siendo un juego web: el acceso no lo convierte en una aplicación nativa. 
 - `manifest.webmanifest`: nombre, icono y configuración del acceso web.
 - `assets/`: imágenes del juego; `assets/icons/` contiene los iconos.
 - `tools/make_icons.py`: genera los iconos a partir de `pond.webp` y `frogs-clang.png`.
-- `tools/montar_poses.py` y `tools/montar_ambiente.py`: preparan los dibujos de las poses y del escenario (ver `docs/DIBUJOS.md`).
+- `tools/montar_poses.py`, `tools/montar_ambiente.py`, `tools/montar_zumbon.py` y `tools/montar_cine.py`: preparan los dibujos de las poses, del escenario, de Don Zumbón y de las viñetas (ver `docs/DIBUJOS.md`).
 - `.nojekyll` y `.gitignore`: configuración básica del repositorio.

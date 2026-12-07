@@ -1,6 +1,12 @@
 # Dibujos nuevos para el Eclipse: lista y prompts
 
-**Estado:** ya están en el juego los 4 dibujos imprescindibles (11 imágenes) y la segunda tanda (golpeadas y victoria, 4 imágenes). La cuarta tanda (escenario: sol y luna, plantas en primer plano y flores de loto, 8 imágenes) también está en el juego. Faltan la tercera tanda (Don Zumbón golpeado y derrotado, 2 imágenes) y el opcional 5.
+**Estado:** todos los dibujos de esta lista están ya en el juego:
+
+- los 4 imprescindibles (11 imágenes);
+- la segunda tanda (golpeadas y victoria, 4 imágenes);
+- la tercera tanda (Don Zumbón golpeado y derrotado) y el opcional 5 (renace);
+- la cuarta tanda (escenario: sol y luna, plantas en primer plano y flores de loto, 8 imágenes);
+- la quinta tanda (las 4 viñetas del prólogo y el epílogo).
 
 Para volver a montarlos, por ejemplo si cambias una pose, ejecuta `python3 tools/montar_poses.py CARPETA_CON_LOS_PNG [OTRA_CARPETA…]`. Crea:
 
@@ -119,7 +125,7 @@ Lunar, a slender bright-green frog fencer with big orange eyes, silver armor, a 
 
 ## Tercera tanda: Don Zumbón golpeado y derrotado
 
-Ahora, cuando aciertas, Don Zumbón solo destella y retrocede; en el golpe final cae al agua con su dibujo de siempre. Con estas 2 poses se vería que le duele cada golpe y que de verdad lo habéis vencido.
+**Ya está en el juego, con el opcional 5.** Para volver a prepararlos, ejecuta `python3 tools/montar_zumbon.py CARPETA` con `zumbon-golpeado.png`, `zumbon-derrotado.png` y `zumbon-renace.png`. Los deja en `assets/eclipse-hurt.webp`, `eclipse-defeated.webp` y `eclipse-rebirth.webp`, a la misma escala que `eclipse-beetle.webp` y con los pies abajo. Si cambias uno, hay que volver a medir su cuerpo y las bisagras de las alas (`BOSS_RIGS` en `eclipse-scene.mjs`; las alas son lo que queda fuera del cuerpo a cada lado) o el punto de la corona (`DEFEATED_RIG` en `boss-fx.mjs`). Sube también la versión `?v=zumbon-…` en `game.mjs` y `sw.js`.
 
 - **Referencia:** adjunta `assets/eclipse-beetle.webp` (la Forma Eclipse) y pega el **estilo común** delante.
 - **De frente, con la misma cámara y el mismo encuadre que la referencia:** el escarabajo entero, con las alas abiertas a los lados.
@@ -220,14 +226,54 @@ The same pink lotus flower on the same small lily leaf, same size, same camera a
 
 **Las tres, iguales salvo los pétalos:** misma flor, mismo tamaño y misma posición dentro de la imagen, para poder pasar de una a otra sin que salte.
 
+## Quinta tanda: el prólogo y el epílogo
+
+**Ya está en el juego** (`film.mjs`). Para volver a prepararlas, ejecuta `python3 tools/montar_cine.py CARPETA` con las 4 viñetas: las deja a 1024×1536 en `assets/` (unos 900 KB en total). Si cambias una, sube la versión `?v=cine-…` en `film.mjs` y `sw.js`.
+
+- **Formato:** vertical, 1024×1536 (2:3) y **con fondo**, porque cada viñeta es una escena entera.
+- **Encuadre:** lo importante, en el centro. En iPhones estrechos se ve algo menos de las tres cuartas partes del ancho.
+- **Referencias:** las que indica cada viñeta, en `assets/`.
+- **Nombres de archivo:** `cine-1-zumbon-llega.png`, `cine-2-ranas.png`, `cine-3-fiesta.png` y `cine-4-zumbon-se-va.png`.
+
+### Estilo de viñeta (pegar delante de cada prompt de esta tanda)
+
+```
+Cinematic key art for a mobile game cutscene: glossy 3D cartoon characters in painterly fantasy scenery, in the exact style, palette and lighting of the attached references: deep teal and blue night pond, warm moonlight, soft magical glow, crisp clean silhouettes. Vertical 2:3 composition, full scene with background, main characters inside the central two-thirds of the width, nothing important near the left and right edges. No text, no speech bubbles, no frame, no logos.
+```
+
+### A. Don Zumbón llega (`royal-beetle.webp`, `enemies-v3.png` y `pond.webp`)
+
+```
+The royal beetle king from the attached reference (purple armored beetle with a golden crescent horn and a small golden crown) standing on a mossy rock at the edge of a night pond under a full moon, pointing forward with one front leg and a smug villain grin. Behind and above him, his buzzing army flies toward the pond: mosquitoes, wasps and small armored beetles from the attached reference, silhouetted against the moonlit sky. Low camera angle: the king looks big and bossy, the pond below looks small and peaceful.
+```
+
+### B. Las dos ranas de barrio (`hero.webp` y `pond.webp`)
+
+```
+The two cheerful green frogs from the attached reference, each holding a short silver sword, standing back to back on a big lily pad in the middle of the night pond, swords raised, facing a swarm of mosquitoes and wasps approaching in the distant sky. Brave, determined expressions with a hint of humor, the full moon behind them, small ripples and glowing fireflies around. Camera slightly low, heroic.
+```
+
+### C. La charca celebra (`solar.webp`, `lunar.webp`, `eclipse-crown.webp` y `pond.webp`)
+
+```
+Sunrise over the pond from the attached reference, golden morning light, pink lotus flowers open. Solar (stocky olive-green toad with golden armor, orange cape and a broad golden sword) and Lunar (slender bright-green frog with silver armor, a blue scarf and a glowing cyan katana), from the attached references, are lifted in triumph on the shoulders of a crowd of small happy pond frogs standing on lily pads. Together they raise the golden crown from the attached reference to the sky. Flying petals and water droplets, fish jumping, dragonflies, pure joy.
+```
+
+### D. Don Zumbón se va (`royal-beetle.webp` y `pond.webp`)
+
+```
+Funny ending gag: the royal beetle from the attached reference, now small and without his crown, soaking wet with a water drop hanging from his horn, flying away grumpily across the sunrise sky over the pond with puffed cheeks, a few dizzy mosquitoes following him in disarray. Seen from a distance, small in the frame, with the bright morning sky and the peaceful pond filling most of the image.
+```
+
 ## Cómo se usan en el juego
 
 - **Tiras 1 y 2:** ya no hace falta inclinar la cabeza por código. Solo se añade un pequeño giro en la estocada y en la recuperación.
 - **7 y 8, golpeadas:** cuando fallas, en cuanto las alcanza la onda (o cae el cuerno del picado) retroceden hacia fuera con esta pose; al final vuelven a la guardia con la recuperación.
 - **9 y 10, victoria:** con el estallido de Don Zumbón alzan las armas y dan un saltito; la corona vuela hacia ellas y cae entre las dos.
-- **11, Don Zumbón golpeado** (pendiente): sustituirá a su dibujo durante un instante cada vez que le devolváis la onda o frenéis el picado, con el destello de siempre.
-- **12, Don Zumbón derrotado** (pendiente): en el golpe final, desde que estalla en luz hasta que cae al agua, mientras la corona vuela hacia ellas.
-- **5, Don Zumbón renace** (opcional): en la historia, cuando aparece «DON ZUMBÓN RENACE MÁS FUERTE · FORMA ECLIPSE», se alzaría rugiendo un instante antes de quedarse en su postura de siempre.
+- **11, Don Zumbón golpeado:** sustituye a su dibujo durante un instante cada vez que le devolvéis la onda o frenáis el picado, con el destello de siempre, y sigue aleteando.
+- **12, Don Zumbón derrotado:** en el golpe final, desde que se pone al rojo blanco hasta que cae al agua. La corona sigue en su cabeza, torcida, hasta que estalla y sale volando hacia ellas.
+- **5, Don Zumbón renace:** en la historia, desde que sale del caparazón hasta que se funde en la noche, ruge con los brazos abiertos mientras abre las alas. En el combate vuelve a su postura de siempre.
+- **Viñetas A–D:** el prólogo (A y B) sale la primera vez que se pulsa JUGAR y se puede ver otra vez en «Historia», en el menú. El epílogo (C y D) sale al vencer al Eclipse, antes de la tarjeta de puntos. Las dos se pueden saltar. Lo comprueba `tests/cinematicas.test.mjs`.
 - **6, el sol y la luna:** en la historia del Eclipse, el sol y la luna creciente salen del eclipse y lanzan su luz a cada rana; el sol gira despacio. Al amanecer, tras vencer, el sol pintado asoma por detrás de la luna. La luna llena está detrás del título del menú y Don Zumbón la cruza como silueta. Si un dibujo no carga, el juego usa los discos de antes, pintados por código.
 - **7, juncos y hojas:** en las esquinas de abajo, en el menú, las oleadas y el primer duelo, por detrás de los botones. Se doblan desde la base con el viento, más con lluvia y tormenta, y están un poco oscurecidos para encajar en la noche. Al pulsar JUGAR se abren más deprisa que el fondo. En el Eclipse no salen.
 - **8, flores de loto:** cuatro alrededor del nenúfar. En el menú, abiertas; en la primera oleada, a medias, y desde la segunda, abiertas. Con la lluvia se cierran a medias y con la tormenta (la última oleada y Don Zumbón), del todo. Al amanecer, tras vencer, aparecen y se abren. Cada una va a su ritmo. Lo comprueba `tests/ambiente.test.mjs`.

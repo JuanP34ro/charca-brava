@@ -541,3 +541,21 @@ body[data-boss-grade="dawn"] .scene-vignette::before{opacity:.35;transition-dura
   body[data-stage="boss"] .chapter-banner{display:none}
   body[data-stage="boss"] .toast{top:auto;bottom:calc(190px + var(--safe-bottom));font-size:.75rem}
 }
+/* Prólogo y epílogo (film.mjs): el lienzo cuenta la historia y la interfaz se aparta. */
+.menu-links{flex-wrap:wrap;row-gap:2px;column-gap:20px}
+@media(max-width:360px){.menu-links{column-gap:14px}}
+#menu-screen{transition:opacity .45s ease}
+body[data-film="prologue"] #menu-screen{opacity:0;pointer-events:none}
+body[data-film] #result-screen{display:none!important}
+body[data-film]:not([data-film="pending"]) :is(.global-topbar,#hud,#controls,#toast,#chapter-banner,#perk-strip,#control-hint,#eclipse-hud,#boss-hud,.cinema-bars){visibility:hidden}
+.film-skip{position:absolute;inset:0;z-index:60;border:0;margin:0;padding:0;background:transparent;color:#fff6dc;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.film-skip[hidden]{display:none}
+.film-skip span{position:absolute;top:calc(14px + var(--safe-top));right:16px;padding:7px 14px;border-radius:99px;background:rgba(8,10,26,.55);border:1px solid rgba(255,240,210,.28);font-size:.8rem;font-weight:800;letter-spacing:.06em;animation:film-skip-in .5s .8s both}
+.film-skip:focus-visible span{outline:2px solid var(--lime);outline-offset:2px}
+@keyframes film-skip-in{from{opacity:0;transform:translateY(-4px)}}
+/* Tras el epílogo, la tarjeta de puntos llega enseguida. */
+body[data-after-film="true"][data-stage="eclipse"][data-state="won"] #result-screen{animation:result-reveal .5s .1s both}
+body[data-after-film="true"][data-stage="eclipse"][data-state="won"] .result-medal svg:nth-child(1){animation-delay:.6s,.6s}
+body[data-after-film="true"][data-stage="eclipse"][data-state="won"] .result-medal svg:nth-child(2){animation-delay:.8s,.8s}
+body[data-after-film="true"][data-stage="eclipse"][data-state="won"] .result-medal svg:nth-child(3){animation-delay:1s,1s}
+@media(prefers-reduced-motion:reduce){#menu-screen{transition:none}.film-skip span{animation:none}}

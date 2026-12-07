@@ -1,9 +1,9 @@
-import { GOLD, playerPose, victoryPose, duelPosePoints, bladeIntersection, crossPlan, divePose, paintFrogSprite, paintDiveSprite, bladeStreak } from './duel-actors.mjs?v=duelo-10';
-import { DIVE_RIG, STORY_RIG } from './duel-rig.mjs?v=duelo-10';
+import { GOLD, playerPose, victoryPose, duelPosePoints, bladeIntersection, crossPlan, divePose, paintFrogSprite, paintDiveSprite, bladeStreak } from './duel-actors.mjs?v=duelo-11';
+import { DIVE_RIG, STORY_RIG } from './duel-rig.mjs?v=duelo-11';
 import { drawGlow as glowUnsafe, drawTinted } from './fx.mjs?v=blade-1';
 import { computeFrogPose } from './frog-animation.mjs?v=vivo-1';
 import { eclipseGeometry, eclipseShot, clamp, ease, mix, quad, point } from './eclipse-shots.mjs';
-import { silhouette, starLines, COLORS } from './boss-fx.mjs?v=duelo-10';
+import { silhouette, starLines, COLORS } from './boss-fx.mjs?v=duelo-11';
 export { eclipseGeometry, eclipseShot };
 
 function drawGlow(ctx,...args){ctx.save();glowUnsafe(ctx,...args);ctx.restore();}
@@ -14,6 +14,7 @@ const hues=['255,191,91','105,224,255'];
 const STAR_ROWS=[[[.21,.19],[.32,.23],[.25,.33],[.38,.35]],[[.78,.17],[.68,.22],[.74,.29],[.57,.35]]];
 const sparks=Array.from({length:18},(_,i)=>[Math.cos(i*6.79),Math.sin(i*6.79),.24+(i*17%19)/26]);
 const has=i=>i?.naturalWidth>0;
+const POSE_SPRITES={hurt:'eclipseHurt',rebirth:'eclipseRebirth'};
 const rgba=(rgb,a)=>'rgba('+rgb+','+clamp(a)+')';
 function ellipse(ctx,x,y,rx,ry,fill,stroke,width=1){
   if(rx<=0||ry<=0)return;
@@ -102,72 +103,111 @@ const geom={width:590,height:364,hinges:[[177,173],[413,165]]};
 const EYES=[[239,211],[306,212]];
 const HORN=[[258,170],[247,128],[250,82],[266,36],[295,6]];
 const RIM=[[-4,-6],[4,-6]];
-/** Una parte del dibujo recortada: contorno de luz detrás, dibujo y destello encima. */
-function part(ctx,img,poly,look){
-  path(ctx,poly);ctx.clip();
+const RIG={width:geom.width,height:geom.height,unit:1,hinges:geom.hinges,body:BODY,wingL:WING_L,wingR:WING_R,eyes:EYES,horn:HORN};
+/**
+ * Poses dibujadas de la Forma Eclipse (tools/montar_zumbon.py): misma escala que eclipse-beetle.webp con
+ * `unit` px por px del original, pies abajo y cuerpo centrado. Las alas son lo que queda fuera de `body`
+ * a cada lado, y giran en `hinges` igual que las del dibujo de siempre.
+ */
+export const BOSS_RIGS=Object.freeze({
+  hurt:{width:960,height:642,unit:1.5,hinges:[[328,292],[612,290]],
+    body:[[135,642],[126,600],[128,565],[150,535],[180,510],[215,480],[232,450],[244,420],[250,390],[268,350],[300,318],[330,300],[338,262],[330,232],[284,210],[264,180],[268,150],[272,100],[316,34],[392,-6],[452,-6],[500,74],[560,82],[618,142],[656,192],[642,230],[596,242],[592,296],[612,306],[652,324],[680,360],[705,400],[718,430],[735,470],[760,495],[800,530],[825,565],[830,600],[825,642]],
+    eyes:[],horn:[[330,225],[285,170],[282,110],[310,55],[370,18],[432,6]]},
+  rebirth:{width:978,height:638,unit:1.5,hinges:[[302,262],[668,262]],
+    body:[[250,638],[255,600],[300,566],[322,520],[344,470],[358,452],[320,468],[268,464],[240,451],[216,444],[196,426],[184,394],[184,362],[196,338],[218,320],[242,315],[262,326],[284,338],[296,326],[298,292],[312,262],[326,240],[306,200],[300,157],[314,90],[352,26],[420,-6],[505,-6],[520,76],[584,106],[594,150],[600,205],[614,238],[648,258],[672,280],[684,318],[700,320],[724,312],[752,322],[778,340],[798,368],[792,402],[778,434],[754,452],[700,458],[660,468],[612,476],[614,482],[640,520],[674,568],[712,610],[718,638]],
+    eyes:[[422,274],[525,274]],horn:[[350,232],[316,180],[318,110],[350,55],[410,18],[490,6]]}
+});
+/** Cuánto dura cada pose: golpeado tras cada contraataque que no es el último; rugiendo al renacer en la historia. */
+export const BOSS_POSE_TIMES=Object.freeze({hurt:{wave:.42,dive:.85,fade:.14},rebirth:{from:3.2,to:7}});
+/** Qué pose dibujada toca ahora (`k`, de 0 a 1, cuánto se ve sobre el dibujo de siempre) o null. */
+export function bossPose(e,s){
+  const T=BOSS_POSE_TIMES;
+  if(s?.story)return s.t>=T.rebirth.from&&s.t<T.rebirth.to?{key:'rebirth',k:1}:null;
+  if(e?.phase!=='counter'||!(e.hp>0)||!Number.isFinite(e.damageAt)||e.t<e.damageAt)return null;
+  const len=e.move==='dive'?T.hurt.dive:T.hurt.wave, u=e.t-e.damageAt;
+  if(u>=len)return null;
+  return {key:'hurt',k:1-ease((u-(len-T.hurt.fade))/T.hurt.fade)};
+}
+function trace(ctx,points){
+  ctx.moveTo(points[0][0],points[0][1]);
+  for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);
+  ctx.closePath();
+}
+/** Recorte de un ala: el polígono medido o, en las poses nuevas, lo que queda fuera del cuerpo a ese lado. */
+function wingClip(ctx,rig,i){
+  if(rig.wingL){path(ctx,i?rig.wingR:rig.wingL);ctx.clip();return;}
+  const cx=(rig.hinges[0][0]+rig.hinges[1][0])/2, W=rig.width, H=rig.height;
+  ctx.beginPath();if(i)ctx.rect(cx,-H,W*2,H*3);else ctx.rect(-W,-H,W+cx,H*3);ctx.clip();
+  ctx.beginPath();ctx.rect(-W,-H,W*3,H*3);trace(ctx,rig.body);ctx.clip('evenodd');
+}
+/** Una parte del dibujo, ya recortada: contorno de luz detrás, dibujo y destello encima. */
+function part(ctx,img,look,rig=RIG){
   const a=ctx.globalAlpha;
   if(look?.rimA>.01){
     const sil=silhouette(img,look.rim);
-    if(sil){ctx.globalAlpha=a*clamp(look.rimA);for(const [ox,oy] of RIM)ctx.drawImage(sil,ox,oy,geom.width,geom.height);ctx.globalAlpha=a;}
+    if(sil){ctx.globalAlpha=a*clamp(look.rimA);for(const [ox,oy] of RIM)ctx.drawImage(sil,ox*rig.unit,oy*rig.unit,rig.width,rig.height);ctx.globalAlpha=a;}
   }
-  ctx.drawImage(img,0,0,geom.width,geom.height);
+  ctx.drawImage(img,0,0,rig.width,rig.height);
   if(look?.flash>.01){
     const sil=silhouette(img,look.flashRgb);
-    if(sil){ctx.globalAlpha=a*clamp(look.flash);ctx.drawImage(sil,0,0,geom.width,geom.height);ctx.globalAlpha=a;}
+    if(sil){ctx.globalAlpha=a*clamp(look.flash);ctx.drawImage(sil,0,0,rig.width,rig.height);ctx.globalAlpha=a;}
   }
 }
-function wing(ctx,img,extent,clock,i,look,phase=0,ghost=false) {
-  const [x,y]=geom.hinges[i], dir=i?1:-1;
+function wing(ctx,img,extent,clock,i,look,phase=0,ghost=false,rig=RIG) {
+  const [x,y]=rig.hinges[i], dir=i?1:-1;
   const hz=look?.flap||0;
   const flap=hz?Math.sin(clock*hz*TAU+i*.5+phase):0;
   ctx.save();ctx.translate(x,y);
   ctx.rotate(dir*((1-extent)*.31-flap*.13*extent));
   ctx.scale(.11+extent*(.89+flap*.05),.77+.23*extent+flap*.14*extent);
   ctx.translate(-x,-y);
-  if(ghost){path(ctx,i?WING_R:WING_L);ctx.clip();ctx.drawImage(img,0,0,geom.width,geom.height);}
-  else part(ctx,img,i?WING_R:WING_L,look);
+  wingClip(ctx,rig,i);
+  if(ghost)ctx.drawImage(img,0,0,rig.width,rig.height);
+  else part(ctx,img,look,rig);
   ctx.restore();
 }
-function hornGlint(ctx,clock,look,base=1){
+function hornGlint(ctx,clock,look,base=1,rig=RIG){
+  const horn=rig.horn, u=rig.unit;
+  if(!horn?.length)return;
   const cycle=2.8,q=((clock%cycle)/.38);
   ctx.save();ctx.globalCompositeOperation='lighter';
   if(q<1){
-    const f=q*(HORN.length-1),k=Math.min(HORN.length-2,Math.floor(f)),u=f-k;
-    const x=mix(HORN[k][0],HORN[k+1][0],u),y=mix(HORN[k][1],HORN[k+1][1],u);
-    glowUnsafe(ctx,'255,240,190',x,y,26,.9*base*Math.sin(q*Math.PI),.3);
+    const f=q*(horn.length-1),k=Math.min(horn.length-2,Math.floor(f)),v=f-k;
+    const x=mix(horn[k][0],horn[k+1][0],v),y=mix(horn[k][1],horn[k+1][1],v);
+    glowUnsafe(ctx,'255,240,190',x,y,26*u,.9*base*Math.sin(q*Math.PI),.3);
   }
   if(look.ting>.02){
-    const [x,y]=HORN[HORN.length-1];
+    const [x,y]=horn[horn.length-1];
     ctx.globalAlpha=1;
-    glowUnsafe(ctx,COLORS.gold,x,y,70*look.ting,look.ting*base,.25);
-    starLines(ctx,x,y,90*look.ting,7,'rgba(255,250,225,'+clamp(look.ting*base)+')');
+    glowUnsafe(ctx,COLORS.gold,x,y,70*look.ting*u,look.ting*base,.25);
+    starLines(ctx,x,y,90*look.ting*u,7*u,'rgba(255,250,225,'+clamp(look.ting*base)+')');
   }
   ctx.restore();
 }
-function beetle(ctx,img,b,e,g,clock,moving,look){
+function beetle(ctx,img,b,e,g,clock,moving,look,rig=RIG){
   if(!has(img)||b.alpha<.009)return false;
   look=look||{flap:moving?5.5:0,dx:0,dy:0,rot:0,sx:1,sy:1,rimA:0,flash:0,eyeA:.5,eye:COLORS.gold,ting:0};
-  const sc=b.size/geom.width;
+  const sc=b.size/geom.width/rig.unit, u=rig.unit;
   ctx.save();
   ctx.translate(b.x+look.dx,b.y+look.dy);ctx.rotate(look.rot);ctx.scale(sc*look.sx,sc*.91*look.sy);
-  ctx.translate(-geom.width/2,-geom.height);
+  ctx.translate(-rig.width/2,-rig.height);
   ctx.globalAlpha*=b.alpha;
   const base=ctx.globalAlpha;
   if(look.flap&&b.wings>.3){
     // Estela del aleteo: dos alas fantasma desfasadas dan sensación de velocidad.
     ctx.globalAlpha=base*.22;
-    for(const ph of [-1.15,1.15]){wing(ctx,img,b.wings,clock,0,look,ph,true);wing(ctx,img,b.wings,clock,1,look,ph,true);}
+    for(const ph of [-1.15,1.15]){wing(ctx,img,b.wings,clock,0,look,ph,true,rig);wing(ctx,img,b.wings,clock,1,look,ph,true,rig);}
     ctx.globalAlpha=base;
   }
-  wing(ctx,img,b.wings,clock,0,look);wing(ctx,img,b.wings,clock,1,look);
-  ctx.save();part(ctx,img,BODY,look);ctx.restore();
+  wing(ctx,img,b.wings,clock,0,look,0,false,rig);wing(ctx,img,b.wings,clock,1,look,0,false,rig);
+  ctx.save();path(ctx,rig.body);ctx.clip();part(ctx,img,look,rig);ctx.restore();
   // Ojos encendidos
-  if(look.eyeA>.02){
+  if(look.eyeA>.02&&rig.eyes.length){
     ctx.save();ctx.globalCompositeOperation='lighter';
-    for(const [x,y] of EYES){glowUnsafe(ctx,look.eye,x,y,30,base*look.eyeA*.8,.25);glowUnsafe(ctx,'255,255,235',x,y,9,base*look.eyeA*.9,.5);}
+    for(const [x,y] of rig.eyes){glowUnsafe(ctx,look.eye,x,y,30*u,base*look.eyeA*.8,.25);glowUnsafe(ctx,'255,255,235',x,y,9*u,base*look.eyeA*.9,.5);}
     ctx.restore();
   }
-  if(moving)hornGlint(ctx,clock,look,base);
+  if(moving)hornGlint(ctx,clock,look,base,rig);
   ctx.restore();
   return true;
 }
@@ -616,9 +656,17 @@ export function drawEclipse(ctx,e,l,sprites,{clock,moving,cache,source,drawOrigi
     const show=d?(d.defeated?0:b.alpha*(1-d.alpha)):b.alpha;
     const rgb=e.phase==='window'?gold:e.enraged?'185,92,252':'145,99,235';
     drawGlow(ctx,rgb,b.x,b.y-b.size*.26,b.size*.63,(e.phase==='window' ? .22 : .39)*show,.03);
-    if(show>.009 && !beetle(ctx,sprites.eclipseBoss,{...b,alpha:show},e,g,clock,moving,look))drawTrueFallback(show,b);
+    // Golpeado tras cada contraataque y rugiendo al renacer: su dibujo propio encima del de siempre.
+    const pose=bossPose(e,s), alt=pose&&has(sprites[POSE_SPRITES[pose.key]])?pose:null;
+    if(show>.009){
+      let drawn=false;
+      if(!alt||alt.k<1)drawn=beetle(ctx,sprites.eclipseBoss,{...b,alpha:show},e,g,clock,moving,look);
+      if(alt)drawn=beetle(ctx,sprites[POSE_SPRITES[alt.key]],{...b,alpha:show*alt.k},e,g,clock,moving,look,BOSS_RIGS[alt.key])||drawn;
+      if(!drawn)drawTrueFallback(show,b);
+    }
     if(s.story&&s.t>=3.29&&s.t<4.64){
-      const pin={x:b.x-b.size*.071,y:b.y-b.size*.50};
+      // Destello en la corona (en el dibujo de renacer está casi encima del cuerno).
+      const pin=alt?.key==='rebirth'?{x:b.x+b.size*.012,y:b.y-b.size*.52}:{x:b.x-b.size*.071,y:b.y-b.size*.50};
       const f=ease((s.t-3.29)/.48)*(1-ease((s.t-4.1)/.54));
       drawGlow(ctx,gold,pin.x,pin.y,b.size*.35,.41*f,.035);
       star(ctx,pin,12,gold,.82*f);

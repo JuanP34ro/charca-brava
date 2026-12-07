@@ -1,7 +1,7 @@
-import { drawEclipse, eclipseGeometry, eclipseShot } from './eclipse-scene.mjs?v=duelo-10';
-import { BossDirector } from './boss-fx.mjs?v=duelo-10';
-import { DuelDirector } from './duel-fx.mjs?v=duelo-10';
-import { drawVictoryCard } from './victory-card.mjs?v=duelo-10';
+import { drawEclipse, eclipseGeometry, eclipseShot } from './eclipse-scene.mjs?v=duelo-11';
+import { BossDirector } from './boss-fx.mjs?v=duelo-11';
+import { DuelDirector } from './duel-fx.mjs?v=duelo-11';
+import { drawVictoryCard } from './victory-card.mjs?v=duelo-11';
 import { GameModel, DIFFICULTIES, POWER_NAMES, WAVE_SECONDS, ROUND_SECONDS, UPGRADES } from './core.mjs?v=duelo-2';
 import { drawFrogTeam, drawWaveBladeTrail, waveSword, frogSword, computeFrogPose, ATTACK_DURATION, HURT_DURATION, SUPER_DURATION, POWER_DURATION, CHEER_DURATION } from './frog-animation.mjs?v=vivo-1';
 import { enemyScreenPosition, drawCombatEnemy, bossScreenPosition, drawBoss, drawArenaAccents } from './combat-visuals.mjs?v=duelo-3';
@@ -10,6 +10,7 @@ import { Effects, drawGlow } from './fx.mjs?v=blade-1';
 import { Ambient } from './ambient.mjs?v=vivo-2';
 import { DIVE, menuMoon, drawMenuSky, gleamProgress, drawSwordGleam, diveZoom, drawDiveWater, drawDiveVeil } from './menu-scene.mjs?v=vivo-2';
 import { Music } from './music.mjs?v=audio-trial-1';
+import { FILM_FILES, FILMS, filmFrame, drawFilm } from './film.mjs?v=cine-1';
 import { PhoneAudio, prefersPhoneMedia, setPlaybackSession } from './phone-audio.mjs';
 
 import { STRIKE_CONTACT, STRIKE_DURATION } from './sword-timing.mjs';
@@ -72,7 +73,8 @@ const sprites = {};
 let currentFinaleLine='';
 const SPRITE_FILES = { guard: 'frogs-guard.png', actions: 'frog-actions-v2.png', pond: 'pond.webp', enemies: 'enemies-v3.png', royal:'royal-beetle.webp', eclipseBoss:'eclipse-beetle.webp', solar:'solar.webp', lunar:'lunar.webp', crown:'eclipse-crown.webp', divingBoss:'diving-beetle.webp', solarSet:'solar-poses-up.webp?v=poses-6', lunarSet:'lunar-poses-up.webp?v=poses-6', fallen:'frog-fallen.webp', kneel:'frog-kneel.webp', ascend:'frog-ascend.webp',
   menuMoon:'menu-moon.webp?v=amb-1', cosmosSun:'cosmos-sun.webp?v=amb-1', cosmosMoon:'cosmos-moon.webp?v=amb-1', frontLeft:'front-left.webp?v=amb-1', frontRight:'front-right.webp?v=amb-1',
-  lotusClosed:'lotus-closed.webp?v=amb-1', lotusHalf:'lotus-half.webp?v=amb-1', lotusOpen:'lotus-open.webp?v=amb-1' };
+  lotusClosed:'lotus-closed.webp?v=amb-1', lotusHalf:'lotus-half.webp?v=amb-1', lotusOpen:'lotus-open.webp?v=amb-1',
+  eclipseHurt:'eclipse-hurt.webp?v=zumbon-1', eclipseDefeated:'eclipse-defeated.webp?v=zumbon-1', eclipseRebirth:'eclipse-rebirth.webp?v=zumbon-1' };
 const LOADING_LINES = ['Afilando espadas…', 'Llenando la charca…', 'Despertando a las ranas…', 'Molestando a Don Zumbón…'];
 let spritesDone = 0;
 function spriteSettled() {
@@ -88,6 +90,20 @@ function finishLoading() {
   if (!screen || screen.dataset.done) return;
   screen.dataset.done = 'true';
   setTimeout(() => { screen.hidden = true; }, 600);
+  loadFilmImages();
+}
+/** Viñetas del prólogo y el epílogo: se piden al terminar la carga, sin hacer esperar a nadie. */
+const filmImages = {};
+let filmLoading = false;
+function loadFilmImages() {
+  if (filmLoading) return;
+  filmLoading = true;
+  for (const [key, file] of Object.entries(FILM_FILES)) {
+    const image = new Image();
+    image.decoding = 'async';
+    image.onload = () => { const ready = () => { filmImages[key] = image; }; image.decode ? image.decode().then(ready, ready) : ready(); };
+    image.src = new URL('./assets/' + file, import.meta.url).href;
+  }
 }
 for (const [key, file] of Object.entries(SPRITE_FILES)) {
   const image = new Image();
@@ -819,7 +835,8 @@ function finishUI(event) {
   const eclipseWin = victory && event.reason === 'eclipse';
   if (art) art.hidden = eclipseWin;
   $('result-hero').hidden = !eclipseWin;
-  resultHeroStart = eclipseWin ? lastFrame + (moving() ? 3000 : 1200) : null;
+  resultHeroStart = null;
+  if (eclipseWin) scheduleEpilogue();
   text('result-title', victory ? '¡La charca es vuestra!' : event.reason==='timeout' ? 'Se acabó el tiempo.' : 'Hoy mandan los bichos.');
   text('restart-button',retry?'REINTENTAR BATALLA FINAL':event.practice?'REPETIR PRUEBA':'OTRA RONDA');
   text('result-copy',event.practice ? 'Prueba sin puntos guardados ni medallas.':
@@ -982,7 +999,51 @@ function updateEclipseUI(e){
   }
 }
 
+// ───────── prólogo y epílogo ─────────
+let film = null, filmPending = null;
+const FILM_SKIP_GRACE = .6;
+/** Reproduce una cinemática por encima del juego; `then` se llama al acabar o al saltarla. */
+function playFilm(id, then) {
+  closeInfo(); clearHolds(); loadFilmImages();
+  film = { id, t: 0, then };
+  filmPending = null;
+  document.body.dataset.film = id;
+  const skip = $('film-skip'); if (skip) { skip.hidden = false; skip.focus?.({ preventScroll: true }); }
+}
+function endFilm() {
+  const done = film;
+  film = null;
+  delete document.body.dataset.film;
+  const skip = $('film-skip'); if (skip) skip.hidden = true;
+  done?.then?.();
+}
+function skipFilm() {
+  if (film && film.t >= FILM_SKIP_GRACE) endFilm();
+}
+/** JUGAR: la primera vez, antes de la partida, se cuenta cómo empezó todo. */
+function play() {
+  if (game.state === 'menu' && store.get('prologue') !== 'seen' && !previewFinale) {
+    ensureAudio({ retry: true });
+    playFilm('prologue', () => { store.set('prologue', 'seen'); start(); });
+  } else start();
+}
+/** Tras vencer al Eclipse: cuando la corona ya está en su sitio, el epílogo; después, la tarjeta de puntos. */
+function scheduleEpilogue() {
+  filmPending = { id: 'epilogue', wait: moving() ? 3.2 : 1.6 };
+  document.body.dataset.film = 'pending';
+}
+function revealResult() {
+  document.body.dataset.afterFilm = 'true';
+  resultHeroStart = lastFrame + 500;
+}
+function cancelFilms() {
+  filmPending = null;
+  if (film) { film = null; const skip = $('film-skip'); if (skip) skip.hidden = true; }
+  delete document.body.dataset.film; delete document.body.dataset.afterFilm;
+}
+
 function start({practice=false,retry=false}={}) {
+  cancelFilms();
   closeInfo(); clearHolds();
   phoneAudio?.stop(true);
   fx.clear(); fallen.length = 0; hitStop = 0;
@@ -1021,6 +1082,7 @@ function pause() {
 }
 
 function goMenu() {
+  cancelFilms();
   closeInfo(); clearHolds(); arenaNote(); game.menu(); diveT = -1;
   fx.clear(); fallen.length = 0; hitStop = 0;
   for (const key of Object.keys(timers)) timers[key] = 0;
@@ -1029,7 +1091,7 @@ function goMenu() {
 }
 
 function click(id, fn) { $(id)?.addEventListener('click', fn); }
-click('start-button', start);
+click('start-button', play);
 click('restart-button', () => start({retry:game.state==='lost'&&Boolean(game.eclipse),practice:game.practice}));
 click('practice-eclipse', () => start({practice:true}));
 click('skip-eclipse', () => {if(game.skipEclipseStory()){ensureAudio({retry:true});handleEvents();syncUI();}});
@@ -1039,7 +1101,10 @@ click('menu-button', goMenu);
 click('pause-menu-button', goMenu);
 click('help-button', () => showInfo('help-screen'));
 click('medals-button', () => { updateProfileUI(); showInfo('medals-screen'); });
-click('help-play-button', start);
+click('help-play-button', play);
+click('story-button', () => playFilm('prologue', () => store.set('prologue', 'seen')));
+$('film-skip')?.addEventListener('pointerdown', event => { event.preventDefault(); skipFilm(); });
+$('film-skip')?.addEventListener('click', skipFilm);
 document.querySelectorAll('[data-difficulty]').forEach(button => button.addEventListener('click', () => chooseDifficulty(button.dataset.difficulty)));
 $('menu-screen').querySelector('.difficulty-picker')?.addEventListener('keydown', event => {
   if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
@@ -1094,6 +1159,10 @@ function runHeldAttacks(dt) {
 document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   const code = event.code;
+  if (film || filmPending) {
+    if (film && ['Enter', 'Space', 'Escape'].includes(code)) { event.preventDefault(); skipFilm(); }
+    return;
+  }
   if (infoOpen) { if(code==='Escape') {event.preventDefault();closeInfo();} return; }
   if (game.state==='upgrade') {
     if (['Digit1','Digit2','Digit3','Numpad1','Numpad2','Numpad3'].includes(code)) {
@@ -1113,7 +1182,7 @@ document.addEventListener('keydown', event => {
     }
   } else if (code === 'Enter' && (game.state === 'menu' || game.state === 'won' || game.state === 'lost')) {
     if(event.target instanceof HTMLButtonElement) return;
-    event.preventDefault(); start();
+    event.preventDefault(); game.state === 'menu' ? play() : start();
   }
 });
 document.addEventListener('keyup',event=>{
@@ -1381,6 +1450,10 @@ function frame(timestamp) {
   }
   if (frozen) hitStop = Math.max(0, hitStop - dt);
   else { game.update(dt * director.timeScale); handleEvents(); runHeldAttacks(dt); }
+  if (filmPending && (filmPending.wait -= dt) <= 0) {
+    if (game.state === 'won') playFilm(filmPending.id, revealResult); else cancelFilms();
+  }
+  if (film && (film.t += dt) >= FILMS[film.id].duration) endFilm();
   musicTick();
   syncUI();
   drawResultHero(timestamp);
@@ -1492,13 +1565,15 @@ function frame(timestamp) {
   fx.drawFlash(ctx, width, height, !moving());
   if (iris > 0) drawIris(layout);
   if (diveT >= 0) drawDiveVeil(ctx, diveT, width, height);
+  if (film) drawFilm(ctx, filmFrame(FILMS[film.id], film.t, { moving: moving() }), filmImages, { width, height, moving: moving() });
   freshTimers.clear();
   requestAnimationFrame(frame);
 }
 
 Object.defineProperty(window, 'charca', {
   configurable: false,
-  get: () => Object.freeze({ ...game.snapshot(), best, soundOn, audioStatus:soundState(), audioEffects:phoneAudio?.buffered.status ?? 'desktop', assetsLoaded: Object.keys(sprites) })
+  get: () => Object.freeze({ ...game.snapshot(), best, soundOn, audioStatus:soundState(), audioEffects:phoneAudio?.buffered.status ?? 'desktop', assetsLoaded: Object.keys(sprites),
+    film: film ? { id: film.id, t: film.t } : filmPending ? { id: 'pending' } : null, filmImages: Object.keys(filmImages) })
 });
 phoneAudio?.setup();
 setSoundUI(); setDifficultyUI(); updateProfileUI(); syncUI(); requestAnimationFrame(frame);

@@ -4,7 +4,7 @@
  * pequeño de la tarjeta de resultado. Sin estado: todo depende de `t` (segundos desde que aparece).
  * Con `moving=false` («Reducir movimiento») queda quieta: sin giro, sin saltos ni confeti cayendo.
  */
-import { POSE_RIG } from './duel-rig.mjs?v=duelo-10';
+import { POSE_RIG } from './duel-rig.mjs?v=duelo-11';
 import { glowSprite } from './fx.mjs?v=blade-1';
 
 export const VICTORY_FRAME = 5;
