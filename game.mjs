@@ -1043,12 +1043,9 @@ function endFilm() {
 function skipFilm() {
   if (film && film.t >= FILM_SKIP_GRACE) endFilm();
 }
-/** JUGAR: la primera vez, antes de la partida, se cuenta cómo empezó todo. */
+/** JUGAR: directo a la partida. El prólogo se ve desde «Historia», en el menú. */
 function play() {
-  if (game.state === 'menu' && store.get('prologue') !== 'seen' && !previewFinale) {
-    playFilm('prologue', () => { store.set('prologue', 'seen'); start(); });
-    ensureAudio({ retry: true });  // ya con el prólogo puesto: su música arranca con este mismo toque
-  } else start();
+  start();
 }
 /** Tras vencer al Eclipse: cuando la corona ya está en su sitio, el epílogo; después, la tarjeta de puntos. */
 function scheduleEpilogue() {
@@ -1130,7 +1127,7 @@ click('pause-menu-button', goMenu);
 click('help-button', () => showInfo('help-screen'));
 click('medals-button', () => { updateProfileUI(); showInfo('medals-screen'); });
 click('help-play-button', play);
-click('story-button', () => { playFilm('prologue', () => store.set('prologue', 'seen')); ensureAudio({ retry: true }); });
+click('story-button', () => { playFilm('prologue'); ensureAudio({ retry: true }); });
 $('film-skip')?.addEventListener('pointerdown', event => { event.preventDefault(); skipFilm(); });
 $('film-skip')?.addEventListener('click', skipFilm);
 document.querySelectorAll('[data-difficulty]').forEach(button => button.addEventListener('click', () => chooseDifficulty(button.dataset.difficulty)));

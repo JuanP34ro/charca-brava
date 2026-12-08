@@ -52,3 +52,12 @@ test('el encuadre siempre cubre la pantalla, sin bordes vacíos', () => {
     assert.ok(Math.abs(c.x + c.w / 2 - W / 2) < 1e-6, 'centrado');
   }
 });
+
+test('JUGAR va directo a la partida; el prólogo, desde «Historia»', () => {
+  const code = readFileSync(new URL('../game.mjs', import.meta.url), 'utf8');
+  const play = code.slice(code.indexOf('function play()'), code.indexOf('\n}', code.indexOf('function play()')));
+  assert.ok(play.includes('start()'), 'JUGAR empieza la partida');
+  assert.ok(!play.includes('playFilm'), 'sin prólogo al pulsar JUGAR');
+  assert.match(code, /click\('start-button', play\)/);
+  assert.match(code, /click\('story-button', \(\) => \{ playFilm\('prologue'\)/, '«Historia» pone el prólogo');
+});

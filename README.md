@@ -24,7 +24,7 @@ Música nueva para todo el juego, a juego con el dibujo pintado: una orquesta pe
 | Momento | Pista | Cómo es |
 |---|---|---|
 | Menú | `menu` | Noche en la charca: celesta, flauta, grillos y una rana (güiro). Arranca con el primer toque. |
-| Prólogo | `prologo` | Va al compás de las viñetas: charca tranquila, llega Don Zumbón, las ranas dicen que no y estalla «¡A LAS ESPADAS!». |
+| Prólogo («Historia») | `prologo` | Va al compás de las viñetas: charca tranquila, llega Don Zumbón, las ranas dicen que no y estalla «¡A LAS ESPADAS!». |
 | Oleadas 1 y 2 | `oleadas-1` | La marimba canta el tema A; después la flauta, y la marimba contesta. |
 | Oleadas 3 y 4 | `oleadas-2` | El tema B en cuerdas y flauta; después el tema A con toda la orquesta. |
 | Oleadas 5 y 6 | `oleadas-3` | Un tono más arriba, con tambores grandes. Al final asoma el motivo de Don Zumbón. |
@@ -42,25 +42,24 @@ Música nueva para todo el juego, a juego con el dibujo pintado: una orquesta pe
 - **Peso:** las 13 pistas ocupan unos 2,5 MB en AAC a 96 kbit/s. Antes eran unos 0,9 MB. El *service worker* las descarga la primera vez para poder jugar sin conexión.
 - **Rehacerlas** (solo para desarrollo, necesita numpy, scipy y ffmpeg): `python3 tools/componer_musica.py` graba todas las pistas en `assets/audio/`, o solo las que se nombren. Los instrumentos están en `tools/musica/sintes.py`, la mezcla en `mezcla.py` y las partituras en `canciones.py`. Siempre sale lo mismo. Si cambias una pista, sube la versión `charca-brava-…` de `sw.js`.
 - Lo comprueba `tests/musica.test.mjs`: que estén todas, que los bucles cierren justos, que cada escena tenga su pista y que las pistas que suenan una vez no se repitan.
-- Versiones: `game.mjs?v=duelo-12`, y `music.mjs` y `phone-audio.mjs` con `?v=banda-1`.
+- Versiones: `game.mjs?v=duelo-13`, y `music.mjs` y `phone-audio.mjs` con `?v=banda-1`.
 
 ## Novedades: prólogo, epílogo y Don Zumbón con cara
 
 Solo presentación: las reglas, los tiempos y las pruebas del combate no cambian.
 
-- **Prólogo** (`film.mjs`): la primera vez que pulsas JUGAR, antes de la partida, se cuenta cómo empezó todo, en unos 17 segundos.
+- **Prólogo** (`film.mjs`): desde «Historia», en el menú, se cuenta cómo empezó todo, en unos 17 segundos. JUGAR va directo a la partida.
   1. «Érase una vez una charca tranquila».
   2. Llega Don Zumbón con su ejército: «¡Esta charca será mi merienda!».
   3. Dos ranas de barrio dicen que no.
-  4. Sale «CHARCA BRAVA» y la zambullida de JUGAR lleva a la oleada 1.
-  - Se puede volver a ver desde el menú, en «Historia».
+  4. Sale «CHARCA BRAVA» y se vuelve al menú.
 - **Epílogo**: al vencer al Eclipse, cuando la corona ya está en su sitio, llega el final antes de la tarjeta de puntos.
   1. Amanece en la charca.
   2. Las ranas llevan a hombros a Solar y Lunar, que alzan la corona.
   3. Don Zumbón, pequeño, sin corona y empapado, se queda sin merienda.
   4. «FIN · Gracias por jugar».
 - **Cómo se ven:** son viñetas pintadas con movimiento de cámara, rótulos de cine, franjas negras y luciérnagas, pétalos o rayos de sol encima. Al empezar y al acabar se funden con la charca viva del juego.
-- **Saltar:** con «Saltar ›» o un toque en cualquier sitio (también Intro, Espacio o Escape). Los toques del primer medio segundo no cuentan, para no saltarla sin querer al pulsar JUGAR.
+- **Saltar:** con «Saltar ›» o un toque en cualquier sitio (también Intro, Espacio o Escape). Los toques del primer medio segundo no cuentan, para no saltarla sin querer al pulsar «Historia».
 - **Carga:** las viñetas (unos 900 KB) se descargan al terminar la pantalla de carga, sin hacerla más lenta. Si una no ha llegado, se ve la charca viva con su rótulo.
 - **Reducir movimiento:** las viñetas se ven quietas, sin luciérnagas, pétalos ni rayos.
 - Lo comprueba `tests/cinematicas.test.mjs`.
