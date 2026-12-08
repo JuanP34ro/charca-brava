@@ -37,7 +37,7 @@ test('cada pista existe, se guarda para jugar sin conexión y no quedan pistas v
     if (file.startsWith('fx-') || !file.endsWith('.m4a')) continue;
     assert.ok(TRACKS[file.slice(0, -4)], 'pista sin usar: ' + file);
   }
-  for (const old of ['wave-1', 'boss-rage', "'intro'"]) assert.ok(!sw.includes(old), 'sobra ' + old);
+  for (const old of ['wave-1', 'boss-rage', "'intro'", 'prologo']) assert.ok(!sw.includes(old), 'sobra ' + old);
 });
 
 test('los bucles cierran justos: bloques AAC enteros y duración exacta en muestras', () => {
@@ -52,7 +52,6 @@ test('los bucles cierran justos: bloques AAC enteros y duración exacta en muest
 
 test('las pistas con escena duran lo que su escena, y cada acto de oleadas, dos oleadas', () => {
   const seconds = key => m4a(key).segment / 44100;
-  assert.ok(seconds('prologo') >= FILMS.prologue.duration, 'prólogo');
   assert.ok(seconds('epilogo') >= FILMS.epilogue.duration + 2, 'epílogo, con el acorde final sonando');
   assert.ok(seconds('eclipse-renace') >= STORY_DURATION, 'renace');
   for (const key of ['oleadas-1', 'oleadas-2', 'oleadas-3']) {
@@ -62,7 +61,7 @@ test('las pistas con escena duran lo que su escena, y cada acto de oleadas, dos 
 
 test('cada momento del juego tiene su pista', () => {
   const expect = [
-    [['menu'], 'menu'], [['prologue'], 'prologo'], [['epilogue'], 'epilogo'],
+    [['menu'], 'menu'], [['prologue'], null], [['epilogue'], 'epilogo'],
     [['waves', 1], 'oleadas-1'], [['waves', 2], 'oleadas-1'], [['waves', 3], 'oleadas-2'], [['waves', 4], 'oleadas-2'],
     [['waves', 5], 'oleadas-3'], [['waves', 6], 'oleadas-3'], [['waves', 0], 'oleadas-1'], [['waves', 9], 'oleadas-3'],
     [['intro'], 'jefe-entrada'], [['boss', 6, false], 'jefe'], [['boss', 6, true], 'jefe-furia'],
@@ -90,7 +89,7 @@ class FakeContext {
   }
   decodeAudioData(bytes, ok, fail) { this.decoded++; if (bytes.bad) fail(Error('no')); else ok({ duration: bytes.duration }); }
 }
-const DUR = { menu: 32, prologo: 19, 'oleadas-1': 24, 'oleadas-2': 24, 'oleadas-3': 24, derrota: 4, epilogo: 20.6, victoria: 5 };
+const DUR = { menu: 32, 'oleadas-1': 24, 'oleadas-2': 24, 'oleadas-3': 24, derrota: 4, epilogo: 20.6, victoria: 5 };
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const player = (bad = false) => new TrackMusic(async url => ({ duration: DUR[url.split('/').pop().replace('.m4a', '')] ?? 10, bad }));
 
@@ -100,15 +99,15 @@ test('ordenador: suena la pista, cambia con fundido y, tras una pausa, sigue don
   m.tick('menu'); await flush(); m.tick('menu');
   const menu = ctx.sources.at(-1);
   assert.equal(menu.loop, true); assert.equal(menu.started.offset, 0);
-  ctx.currentTime = 3; m.tick('prologo'); await flush(); m.tick('prologo');
+  ctx.currentTime = 3; m.tick('epilogo'); await flush(); m.tick('epilogo');
   assert.ok(menu.stopped > 3, 'el menú se funde, no se corta');
-  const prologue = ctx.sources.at(-1);
-  assert.equal(prologue.loop, false, 'el prólogo no se repite');
+  const epilogue = ctx.sources.at(-1);
+  assert.equal(epilogue.loop, false, 'el epílogo no se repite');
   ctx.currentTime = 8; m.tick(null);
-  assert.ok(prologue.stopped >= 8);
-  ctx.currentTime = 20; m.tick('prologo');
+  assert.ok(epilogue.stopped >= 8);
+  ctx.currentTime = 20; m.tick('epilogo');
   assert.equal(ctx.sources.at(-1).started.offset, 5, 'reanuda en el segundo 5');
-  m.reset(); m.tick('prologo');
+  m.reset(); m.tick('epilogo');
   assert.equal(ctx.sources.at(-1).started.offset, 0, 'partida nueva: desde el principio');
 });
 
@@ -159,12 +158,12 @@ function fakeElement() {
   return el;
 }
 
-test('iPhone: el prólogo y la victoria suenan una vez; al acabar, el sonido sigue «activo»', async () => {
+test('iPhone: el epílogo y la victoria suenan una vez; al acabar, el sonido sigue «activo»', async () => {
   const states = [];
   const m = new PhoneAudio(fakeElement, s => states.push(s));
   m.setup();
-  m.sync('prologue', {}, true); await flush();
-  assert.equal(m.music.loop, false); assert.match(m.music.src, /prologo\.m4a$/);
+  m.sync('epilogue', {}, true); await flush();
+  assert.equal(m.music.loop, false); assert.match(m.music.src, /epilogo\.m4a$/);
   assert.equal(m.state, 'ready');
   m.music.paused = true; m.music.ended = true; m.music.listeners.pause();
   assert.equal(m.state, 'ready', 'acabar no es un fallo');

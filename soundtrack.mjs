@@ -6,7 +6,6 @@
  */
 export const TRACKS = Object.freeze({
   menu: { loop: true },
-  prologo: { loop: false },       // va con el prólogo (film.mjs)
   'oleadas-1': { loop: true },    // oleadas 1 y 2: cada una son 12 s de la pista
   'oleadas-2': { loop: true },    // oleadas 3 y 4
   'oleadas-3': { loop: true },    // oleadas 5 y 6, un tono más arriba; al final asoma el jefe
@@ -22,8 +21,7 @@ export const TRACKS = Object.freeze({
 
 /** Lo que suele venir después de cada pista (en ordenador, para tenerla lista a tiempo). */
 export const NEXT = Object.freeze({
-  menu: ['prologo', 'oleadas-1'],
-  prologo: ['oleadas-1'],
+  menu: ['oleadas-1'],
   'oleadas-1': ['oleadas-2', 'derrota'],
   'oleadas-2': ['oleadas-3', 'derrota'],
   'oleadas-3': ['jefe-entrada', 'jefe'],
@@ -38,7 +36,7 @@ export const NEXT = Object.freeze({
 });
 
 const DIRECT = Object.freeze({
-  menu: 'menu', prologue: 'prologo', epilogue: 'epilogo', story: 'eclipse-renace',
+  menu: 'menu', epilogue: 'epilogo', story: 'eclipse-renace',
   eclipse: 'eclipse', won: 'victoria', lost: 'derrota'
 });
 

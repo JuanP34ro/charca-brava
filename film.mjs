@@ -1,14 +1,14 @@
-// Prólogo y epílogo: viñetas pintadas (docs/DIBUJOS.md, quinta tanda) con movimiento de cámara,
-// rótulos de cine y luz encima. Solo presentación: no toca reglas, tiempos ni puntos.
+// Epílogo: viñetas pintadas (docs/DIBUJOS.md, quinta tanda) con movimiento de cámara, rótulos de cine
+// y luz encima. Solo presentación: no toca reglas, tiempos ni puntos. (El prólogo está retirado por ahora:
+// sus viñetas siguen en assets/ y su versión anterior, en el historial de git.)
 import { glowSprite } from './fx.mjs?v=blade-1';
 
 /** Viñetas (tools/montar_cine.py): 1024×1536, se cargan aparte, sin retrasar la pantalla de carga. */
 export const FILM_FILES = Object.freeze({
-  zumbonLlega: 'cine-1-zumbon-llega.webp?v=cine-1', ranas: 'cine-2-ranas.webp?v=cine-1',
   fiesta: 'cine-3-fiesta.webp?v=cine-1', zumbonSeVa: 'cine-4-zumbon-se-va.webp?v=cine-1'
 });
 
-const NIGHT = ['#fff6c8', '#9ff07a'], VILLAIN = ['#f3d7ff', '#b678ff'], HEROES = ['#fff2c4', '#9fe8ff'], LOGO = ['#fff7d1', '#ffc94d'];
+const VILLAIN = ['#f3d7ff', '#b678ff'], HEROES = ['#fff2c4', '#9fe8ff'], LOGO = ['#fff7d1', '#ffc94d'];
 
 /**
  * Cada plano: `img` (null = la charca viva del juego, detrás), de `from` a `to` en segundos, con fundidos
@@ -16,20 +16,6 @@ const NIGHT = ['#fff6c8', '#9ff07a'], VILLAIN = ['#f3d7ff', '#b678ff'], HEROES =
  * Los rótulos van abajo, sobre el agua; `line` es lo que dice un personaje.
  */
 export const FILMS = Object.freeze({
-  prologue: {
-    duration: 17.4, fade: .7,
-    shots: [
-      { img: null, from: 0, to: 4.3 },
-      { img: 'zumbonLlega', from: 3.7, to: 9.4, cam: [[.5, .2, 1.3], [.45, .5, 1]], fx: 'night' },
-      { img: 'ranas', from: 8.8, to: 17.4, cam: [[.5, .12, 1.25], [.5, .5, 1]], fx: 'night' }
-    ],
-    captions: [
-      { from: .5, to: 3.6, kicker: 'ÉRASE UNA VEZ', title: 'UNA CHARCA TRANQUILA', colors: NIGHT },
-      { from: 4.6, to: 8.8, kicker: 'HASTA QUE LLEGÓ', title: 'DON ZUMBÓN', line: '«¡Esta charca será mi merienda!»', colors: VILLAIN },
-      { from: 9.7, to: 13.7, kicker: 'PERO DOS RANAS DE BARRIO', title: 'DIJERON QUE NO', colors: HEROES },
-      { from: 14.1, to: 16.8, kicker: '¡A LAS ESPADAS!', title: 'CHARCA BRAVA', colors: LOGO, big: true }
-    ]
-  },
   epilogue: {
     duration: 17.6, fade: .7,
     shots: [

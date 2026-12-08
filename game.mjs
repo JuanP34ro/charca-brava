@@ -11,7 +11,7 @@ import { Ambient } from './ambient.mjs?v=vivo-2';
 import { DIVE, menuMoon, drawMenuSky, gleamProgress, drawSwordGleam, diveZoom, drawDiveWater, drawDiveVeil } from './menu-scene.mjs?v=vivo-2';
 import { Music, TrackMusic } from './music.mjs?v=banda-1';
 import { trackFor } from './soundtrack.mjs';
-import { FILM_FILES, FILMS, filmFrame, drawFilm } from './film.mjs?v=cine-1';
+import { FILM_FILES, FILMS, filmFrame, drawFilm } from './film.mjs?v=cine-2';
 import { PhoneAudio, prefersPhoneMedia, setPlaybackSession } from './phone-audio.mjs?v=banda-1';
 
 import { STRIKE_CONTACT, STRIKE_DURATION } from './sword-timing.mjs';
@@ -1019,7 +1019,7 @@ function updateEclipseUI(e){
   }
 }
 
-// ───────── prólogo y epílogo ─────────
+// ───────── epílogo ─────────
 let film = null, filmPending = null;
 // El epílogo terminó entero (no saltado): su último acorde se deja sonar bajo la tarjeta de puntos.
 let epilogueDone = false;
@@ -1043,12 +1043,9 @@ function endFilm() {
 function skipFilm() {
   if (film && film.t >= FILM_SKIP_GRACE) endFilm();
 }
-/** JUGAR: la primera vez, antes de la partida, se cuenta cómo empezó todo. */
+/** JUGAR: directo a la partida. */
 function play() {
-  if (game.state === 'menu' && store.get('prologue') !== 'seen' && !previewFinale) {
-    playFilm('prologue', () => { store.set('prologue', 'seen'); start(); });
-    ensureAudio({ retry: true });  // ya con el prólogo puesto: su música arranca con este mismo toque
-  } else start();
+  start();
 }
 /** Tras vencer al Eclipse: cuando la corona ya está en su sitio, el epílogo; después, la tarjeta de puntos. */
 function scheduleEpilogue() {
@@ -1130,7 +1127,6 @@ click('pause-menu-button', goMenu);
 click('help-button', () => showInfo('help-screen'));
 click('medals-button', () => { updateProfileUI(); showInfo('medals-screen'); });
 click('help-play-button', play);
-click('story-button', () => { playFilm('prologue', () => store.set('prologue', 'seen')); ensureAudio({ retry: true }); });
 $('film-skip')?.addEventListener('pointerdown', event => { event.preventDefault(); skipFilm(); });
 $('film-skip')?.addEventListener('click', skipFilm);
 document.querySelectorAll('[data-difficulty]').forEach(button => button.addEventListener('click', () => chooseDifficulty(button.dataset.difficulty)));

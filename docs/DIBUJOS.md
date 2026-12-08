@@ -6,7 +6,7 @@
 - la segunda tanda (golpeadas y victoria, 4 imágenes);
 - la tercera tanda (Don Zumbón golpeado y derrotado) y el opcional 5 (renace);
 - la cuarta tanda (escenario: sol y luna, plantas en primer plano y flores de loto, 8 imágenes);
-- la quinta tanda (las 4 viñetas del prólogo y el epílogo).
+- la quinta tanda (las 4 viñetas del prólogo y el epílogo; el prólogo está retirado por ahora).
 
 Para volver a montarlos, por ejemplo si cambias una pose, ejecuta `python3 tools/montar_poses.py CARPETA_CON_LOS_PNG [OTRA_CARPETA…]`. Crea:
 
@@ -228,7 +228,7 @@ The same pink lotus flower on the same small lily leaf, same size, same camera a
 
 ## Quinta tanda: el prólogo y el epílogo
 
-**Ya está en el juego** (`film.mjs`). Para volver a prepararlas, ejecuta `python3 tools/montar_cine.py CARPETA` con las 4 viñetas: las deja a 1024×1536 en `assets/` (unos 900 KB en total). Si cambias una, sube la versión `?v=cine-…` en `film.mjs` y `sw.js`.
+**El epílogo (C y D) está en el juego** (`film.mjs`). El prólogo (A y B) está retirado por ahora: JUGAR va directo a la partida. Sus viñetas siguen en `assets/` para cuando se rehaga la historia. Para volver a prepararlas, ejecuta `python3 tools/montar_cine.py CARPETA` con las 4 viñetas: las deja a 1024×1536 en `assets/` (unos 900 KB en total). Si cambias una, sube la versión `?v=cine-…` en `film.mjs` y `sw.js`.
 
 - **Formato:** vertical, 1024×1536 (2:3) y **con fondo**, porque cada viñeta es una escena entera.
 - **Encuadre:** lo importante, en el centro. En iPhones estrechos se ve algo menos de las tres cuartas partes del ancho.
@@ -273,7 +273,7 @@ Funny ending gag: the royal beetle from the attached reference, now small and wi
 - **11, Don Zumbón golpeado:** sustituye a su dibujo durante un instante cada vez que le devolvéis la onda o frenáis el picado, con el destello de siempre, y sigue aleteando.
 - **12, Don Zumbón derrotado:** en el golpe final, desde que se pone al rojo blanco hasta que cae al agua. La corona sigue en su cabeza, torcida, hasta que estalla y sale volando hacia ellas.
 - **5, Don Zumbón renace:** en la historia, desde que sale del caparazón hasta que se funde en la noche, ruge con los brazos abiertos mientras abre las alas. En el combate vuelve a su postura de siempre.
-- **Viñetas A–D:** el prólogo (A y B) sale la primera vez que se pulsa JUGAR y se puede ver otra vez en «Historia», en el menú. El epílogo (C y D) sale al vencer al Eclipse, antes de la tarjeta de puntos. Las dos se pueden saltar. Lo comprueba `tests/cinematicas.test.mjs`.
+- **Viñetas A–D:** el epílogo (C y D) sale al vencer al Eclipse, antes de la tarjeta de puntos, y se puede saltar. El prólogo (A y B) está retirado por ahora. Lo comprueba `tests/cinematicas.test.mjs`.
 - **6, el sol y la luna:** en la historia del Eclipse, el sol y la luna creciente salen del eclipse y lanzan su luz a cada rana; el sol gira despacio. Al amanecer, tras vencer, el sol pintado asoma por detrás de la luna. La luna llena está detrás del título del menú y Don Zumbón la cruza como silueta. Si un dibujo no carga, el juego usa los discos de antes, pintados por código.
 - **7, juncos y hojas:** en las esquinas de abajo, en el menú, las oleadas y el primer duelo, por detrás de los botones. Se doblan desde la base con el viento, más con lluvia y tormenta, y están un poco oscurecidos para encajar en la noche. Al pulsar JUGAR se abren más deprisa que el fondo. En el Eclipse no salen.
 - **8, flores de loto:** cuatro alrededor del nenúfar. En el menú, abiertas; en la primera oleada, a medias, y desde la segunda, abiertas. Con la lluvia se cierran a medias y con la tormenta (la última oleada y Don Zumbón), del todo. Al amanecer, tras vencer, aparecen y se abren. Cada una va a su ritmo. Lo comprueba `tests/ambiente.test.mjs`.

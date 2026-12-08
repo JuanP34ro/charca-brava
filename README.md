@@ -24,7 +24,6 @@ Música nueva para todo el juego, a juego con el dibujo pintado: una orquesta pe
 | Momento | Pista | Cómo es |
 |---|---|---|
 | Menú | `menu` | Noche en la charca: celesta, flauta, grillos y una rana (güiro). Arranca con el primer toque. |
-| Prólogo | `prologo` | Va al compás de las viñetas: charca tranquila, llega Don Zumbón, las ranas dicen que no y estalla «¡A LAS ESPADAS!». |
 | Oleadas 1 y 2 | `oleadas-1` | La marimba canta el tema A; después la flauta, y la marimba contesta. |
 | Oleadas 3 y 4 | `oleadas-2` | El tema B en cuerdas y flauta; después el tema A con toda la orquesta. |
 | Oleadas 5 y 6 | `oleadas-3` | Un tono más arriba, con tambores grandes. Al final asoma el motivo de Don Zumbón. |
@@ -37,31 +36,26 @@ Música nueva para todo el juego, a juego con el dibujo pintado: una orquesta pe
 | Derrota | `derrota` | El motivo de Don Zumbón, burlón, y un acorde que se cae. |
 
 - **Al compás del juego:** cada pista de oleadas dura exactamente dos oleadas (24 s), así que la música cambia cuando cambia el acto.
-- **Pausa:** la música se para y, al volver, sigue donde iba. El prólogo, la escena del Eclipse, la victoria, el epílogo y la derrota suenan una vez. Los demás momentos se repiten sin costura.
+- **Pausa:** la música se para y, al volver, sigue donde iba. La escena del Eclipse, la victoria, el epílogo y la derrota suenan una vez. Los demás momentos se repiten sin costura.
 - **iPhone:** las pistas suenan con el reproductor nativo de Safari, como la música de antes. En ordenador suenan con Web Audio y fundidos de 0,35 s. Si un navegador no puede leer las pistas, vuelve a la música generada en directo de antes.
-- **Peso:** las 13 pistas ocupan unos 2,5 MB en AAC a 96 kbit/s. Antes eran unos 0,9 MB. El *service worker* las descarga la primera vez para poder jugar sin conexión.
+- **Peso:** las 12 pistas ocupan unos 2,3 MB en AAC a 96 kbit/s. Antes eran unos 0,9 MB. El *service worker* las descarga la primera vez para poder jugar sin conexión.
 - **Rehacerlas** (solo para desarrollo, necesita numpy, scipy y ffmpeg): `python3 tools/componer_musica.py` graba todas las pistas en `assets/audio/`, o solo las que se nombren. Los instrumentos están en `tools/musica/sintes.py`, la mezcla en `mezcla.py` y las partituras en `canciones.py`. Siempre sale lo mismo. Si cambias una pista, sube la versión `charca-brava-…` de `sw.js`.
 - Lo comprueba `tests/musica.test.mjs`: que estén todas, que los bucles cierren justos, que cada escena tenga su pista y que las pistas que suenan una vez no se repitan.
-- Versiones: `game.mjs?v=duelo-12`, y `music.mjs` y `phone-audio.mjs` con `?v=banda-1`.
+- Versiones: `game.mjs?v=duelo-13`, `style.css?v=duelo-7`, `film.mjs?v=cine-2`, y `music.mjs` y `phone-audio.mjs` con `?v=banda-1`.
 
-## Novedades: prólogo, epílogo y Don Zumbón con cara
+## Novedades: epílogo y Don Zumbón con cara
 
 Solo presentación: las reglas, los tiempos y las pruebas del combate no cambian.
 
-- **Prólogo** (`film.mjs`): la primera vez que pulsas JUGAR, antes de la partida, se cuenta cómo empezó todo, en unos 17 segundos.
-  1. «Érase una vez una charca tranquila».
-  2. Llega Don Zumbón con su ejército: «¡Esta charca será mi merienda!».
-  3. Dos ranas de barrio dicen que no.
-  4. Sale «CHARCA BRAVA» y la zambullida de JUGAR lleva a la oleada 1.
-  - Se puede volver a ver desde el menú, en «Historia».
-- **Epílogo**: al vencer al Eclipse, cuando la corona ya está en su sitio, llega el final antes de la tarjeta de puntos.
+- **Sin prólogo, por ahora:** JUGAR va directo a la partida y el menú ya no tiene «Historia». La historia del principio se rehará más adelante. Sus dos viñetas (`assets/cine-1-zumbon-llega.webp` y `assets/cine-2-ranas.webp`) siguen en el repositorio, pero el juego no las descarga. La versión anterior del prólogo está en el historial de git, y su música en `prologo()` de `tools/musica/canciones.py`.
+- **Epílogo** (`film.mjs`): al vencer al Eclipse, cuando la corona ya está en su sitio, llega el final antes de la tarjeta de puntos.
   1. Amanece en la charca.
   2. Las ranas llevan a hombros a Solar y Lunar, que alzan la corona.
   3. Don Zumbón, pequeño, sin corona y empapado, se queda sin merienda.
   4. «FIN · Gracias por jugar».
 - **Cómo se ven:** son viñetas pintadas con movimiento de cámara, rótulos de cine, franjas negras y luciérnagas, pétalos o rayos de sol encima. Al empezar y al acabar se funden con la charca viva del juego.
-- **Saltar:** con «Saltar ›» o un toque en cualquier sitio (también Intro, Espacio o Escape). Los toques del primer medio segundo no cuentan, para no saltarla sin querer al pulsar JUGAR.
-- **Carga:** las viñetas (unos 900 KB) se descargan al terminar la pantalla de carga, sin hacerla más lenta. Si una no ha llegado, se ve la charca viva con su rótulo.
+- **Saltar:** con «Saltar ›» o un toque en cualquier sitio (también Intro, Espacio o Escape). Los toques del primer medio segundo no cuentan, para no saltarlo sin querer.
+- **Carga:** las viñetas del epílogo (unos 460 KB) se descargan al terminar la pantalla de carga, sin hacerla más lenta. Si una no ha llegado, se ve la charca viva con su rótulo.
 - **Reducir movimiento:** las viñetas se ven quietas, sin luciérnagas, pétalos ni rayos.
 - Lo comprueba `tests/cinematicas.test.mjs`.
 - **Don Zumbón con cara** (tercera tanda y opcional 5 de `docs/DIBUJOS.md`, preparados con `tools/montar_zumbon.py`):
@@ -181,7 +175,7 @@ Sigue siendo un juego web: el acceso no lo convierte en una aplicación nativa. 
 - `ambient.mjs`: escenario vivo (agua, luna, niebla, peces que nadan y saltan, luciérnagas, libélulas, flores de loto, juncos en primer plano, lluvia y tormenta).
 - `menu-scene.mjs`: menú vivo (luna, vuelo de Don Zumbón, brillo de las espadas y zambullida al pulsar JUGAR).
 - `victory-card.mjs`: escena de Solar y Lunar en la tarjeta de victoria del Eclipse.
-- `film.mjs`: prólogo y epílogo (viñetas, cámara, rótulos y luz).
+- `film.mjs`: epílogo (viñetas, cámara, rótulos y luz).
 - `soundtrack.mjs`: qué pista de la banda sonora suena en cada momento.
 - `music.mjs`: reproduce la banda sonora en ordenador (Web Audio). Conserva la música generada en directo de antes como reserva.
 - `phone-audio.mjs`: sonido en iPhone (reproductor nativo para la música, efectos precargados).
