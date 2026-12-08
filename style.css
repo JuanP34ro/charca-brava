@@ -545,7 +545,6 @@ body[data-boss-grade="dawn"] .scene-vignette::before{opacity:.35;transition-dura
 .menu-links{flex-wrap:wrap;row-gap:2px;column-gap:20px}
 @media(max-width:360px){.menu-links{column-gap:14px}}
 #menu-screen{transition:opacity .45s ease}
-body[data-film="prologue"] #menu-screen{opacity:0;pointer-events:none}
 body[data-film] #result-screen{display:none!important}
 body[data-film]:not([data-film="pending"]) :is(.global-topbar,#hud,#controls,#toast,#chapter-banner,#perk-strip,#control-hint,#eclipse-hud,#boss-hud,.cinema-bars){visibility:hidden}
 .film-skip{position:absolute;inset:0;z-index:60;border:0;margin:0;padding:0;background:transparent;color:#fff6dc;cursor:pointer;-webkit-tap-highlight-color:transparent}

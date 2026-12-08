@@ -53,11 +53,12 @@ test('el encuadre siempre cubre la pantalla, sin bordes vacíos', () => {
   }
 });
 
-test('JUGAR va directo a la partida; el prólogo, desde «Historia»', () => {
+test('sin prólogo: JUGAR va directo a la partida y el menú no tiene «Historia»', () => {
   const code = readFileSync(new URL('../game.mjs', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const play = code.slice(code.indexOf('function play()'), code.indexOf('\n}', code.indexOf('function play()')));
   assert.ok(play.includes('start()'), 'JUGAR empieza la partida');
-  assert.ok(!play.includes('playFilm'), 'sin prólogo al pulsar JUGAR');
-  assert.match(code, /click\('start-button', play\)/);
-  assert.match(code, /click\('story-button', \(\) => \{ playFilm\('prologue'\)/, '«Historia» pone el prólogo');
+  assert.ok(!play.includes('playFilm'), 'sin película al pulsar JUGAR');
+  assert.ok(!html.includes('story-button') && !code.includes('story-button'), 'sin botón «Historia»');
+  assert.deepEqual(Object.keys(FILMS), ['epilogue'], 'solo queda el epílogo');
 });

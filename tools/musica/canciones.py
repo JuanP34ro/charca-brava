@@ -526,7 +526,7 @@ def derrota():
 
 
 def prologo():
-    """Va con el prólogo (film.mjs): la charca tranquila, llega Don Zumbón, las ranas y «¡A LAS ESPADAS!»."""
+    """Iba con el prólogo (retirado por ahora): la charca tranquila, llega Don Zumbón, las ranas y «¡A LAS ESPADAS!»."""
     tr = Track('prologo', 17.4, loop=False, ring=1.6, target=-20.5, t60=2.6, room=0.28, seed=701)
     # 1. La charca tranquila (0–3.6): Re mayor, arpa, celesta y grillos.
     g1 = Grid(0.3, 6)
@@ -614,7 +614,7 @@ def prologo():
 
 SONGS = {
     'menu': menu,
-    'prologo': prologo,
+    # 'prologo': prologo,  # retirado del juego con el prólogo; vuelve si se rehace la historia
     'oleadas-1': oleadas_1,
     'oleadas-2': oleadas_2,
     'oleadas-3': oleadas_3,
