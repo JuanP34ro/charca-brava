@@ -30,13 +30,13 @@ const ORILLA = [
   'TTh.T...!!!!!~~~~~~~TT', //  2  canal del molino
   'TT....*.!!!!!~~~~~~~~T', //  3
   'TTo.f...!!!!!~~~~~~~~T', //  4
-  'TT....___::____,,jj.TT', //  5
-  'TT.a..__e::_____,j.fTT', //  6
-  'TT.......34Y..*.....TT', //  7
-  'TTT..*...::...s..h.TTT', //  8
-  'TT.f....T::T..o.....TT', //  9
-  'TT.jj...T::T.....jj.TT', // 10
-  'TT,,,,,,,::,,,,,,,,,,T', // 11
+  'TT....___::__w_,,jj.TT', //  5  w: el caz de salida, seco (baja de la rueda a la acequia)
+  'TT.a..__e::__w__,j.fTT', //  6
+  'TT.......34Y.w*.....TT', //  7
+  'TTT..*..wBBwwws..h.TTT', //  8  B: pasarela sobre el caz
+  'TT.f...Tw::T..o.....TT', //  9
+  'TT.jj..Tw::T.....jj.TT', // 10
+  'TT,,,,,,w::,,,,,,,,,,T', // 11
   'T~~~~~~~~~~~~~~~p~~~~T', // 12  la acequia: Lunar la salta; Solar necesita un tronco
   'TT,,,,,,,,L:,,,,,,,,,T', // 13
   'TT..j...*.::...f..j.TT', // 14
@@ -70,6 +70,8 @@ const orilla = {
   leyenda: {
     '1': { suelo: 'camino' }, '2': { suelo: 'camino' }, '3': { suelo: 'camino' }, '4': { suelo: 'camino' },
     '!': { suelo: 'hierba' },
+    w: { suelo: 'arena', cauce: true },
+    B: { suelo: 'arena', cauce: true, cosa: { tipo: 'puente', grupo: 'pasarela' } },
     X: { suelo: 'hierba', cosa: { tipo: 'edificio', variante: 'molino', w: 5, h: 4, puerta: 2 } },
     P: { suelo: 'arena', cosa: { tipo: 'placa', grupo: 'puente-arroyo' } },
     '=': { suelo: 'agua', cosa: { tipo: 'puente', grupo: 'puente-arroyo' } },
@@ -89,7 +91,7 @@ const orilla = {
         dice('carpa', 'Y si caéis, volved. El agua no tiene prisa.')
       ] },
       { lineas: [
-        dice('carpa', 'La rueda suena como cuando yo era joven. Un poco desafinada, como yo.', 'ironica'),
+        dice('carpa', 'El agua baja fría, como cuando yo era joven.', 'ironica'),
         dice('carpa', 'Pero escuchad… las raíces suenan raro.', 'triste')
       ] }
     ] } },
@@ -102,7 +104,7 @@ const orilla = {
       dice('cartel', 'Debajo, arañado en la madera: «MÍO». Y más abajo, más pequeño: «mío».')
     ] } }
   },
-  grupos: { 'puente-arroyo': { aviso: '¡Se ha tendido un puente!', dialogo: [
+  grupos: { pasarela: { abierto: true }, 'puente-arroyo': { aviso: '¡Se ha tendido un puente!', dialogo: [
     dice('lunar', '¡*Primera*!', 'entusiasmo'),
     calla(800),
     dice('lunar', 'Desde aquí se te ve pequeñita, Solar.', 'picara'),
@@ -139,6 +141,21 @@ const orilla = {
     ] },
     { x: 9, y: 5, w: 2, h: .7, salida: { nivel: 'molino', entrada: 'inicio' } }
   ],
+  // El caz: seco mientras la rueda calla. Cuando vuelve la piedra cantora, el agua baja desde la rueda (`desde`,
+  // la casilla bajo la pala) hasta la acequia. `rueda`: el eje, para el volumen de su canción.
+  cauce: { objeto: 'piedra-cantora', bandera: 'agua:molino', desde: [13, 5], rueda: [13.3, 4] },
+  // La vuelta al patio tras la piedra cantora: se juega unos segundos, sin bichos, hasta llegar al agua de la
+  // acequia. Allí espera la Abuela Carpa; después, el epílogo. La Avispa bebe del canal, como todas.
+  final: {
+    requiere: 'cofre:piedra-cantora', hecho: 'visto:epilogo', carpa: [8, 12], avispa: [14.9, 3.7],
+    zona: { x: 1, y: 10.4, w: 20, h: 26 }, espera: 40,
+    dialogo: [
+      calla(900, false, { carpa: 'ironica' }),
+      dice('carpa', 'Suena un poco desafinada… como yo.', 'ironica'),
+      dice('carpa', 'Tres noches me costó pedir ayuda. A mi edad, el orgullo pesa más que las escamas.', 'ironica'),
+      dice('carpa', 'Las raíces tampoco cantan. Id vosotras delante.| Yo ya no llego tan lejos.', 'triste')
+    ]
+  },
   alEntrar: [
     dice('lunar', '¿Lo oyes?'),
     calla(900),
@@ -212,17 +229,13 @@ const molino = {
     '=': { suelo: 'agua', cosa: { tipo: 'puente', grupo: 'puente-caz' } },
     X: { suelo: 'piedra', cosa: { tipo: 'puerta', grupo: 'sala-rueda', w: 2 } },
     J: { suelo: 'piedra', cosa: { tipo: 'jefe' } },
-    Z: { suelo: 'piedra', cosa: { tipo: 'cofre', bandera: 'piedra-cantora', contiene: 'piedra-cantora', oculto: 'jefe:molino', final: true,
+    Z: { suelo: 'piedra', cosa: { tipo: 'cofre', bandera: 'piedra-cantora', contiene: 'piedra-cantora', oculto: 'jefe:molino',
+      vuelta: { nivel: 'orilla', entrada: 'desde-molino' },
       texto: 'La PIEDRA CANTORA. Estaba fría. Al tocarla, vuelve a vibrar.',
       despues: [
-        dice('lunar', 'Gira. ¿La oyes?', 'entusiasmo'),
-        dice('solar', 'La oigo.', 'sonrisa'),
         calla(1400, true, { lunar: 'pensativa' }),
         dice('lunar', 'Mitad y mitad, ¿no? Yo creo que me tocó un poco más.', 'picara'),
-        dice('solar', 'Lo sé.', 'sonrisa'),
-        dice('carpa', '~Os oigo desde el canal.~ Suena un poco desafinada… como yo.', 'ironica'),
-        dice('carpa', 'Tres noches me costó pedir ayuda. A mi edad, el orgullo pesa más que las escamas.', 'ironica'),
-        dice('carpa', 'Las raíces tampoco cantan. Id vosotras delante.| Yo ya no llego tan lejos.', 'triste')
+        dice('solar', 'Lo sé.', 'sonrisa')
       ] } },
     R: { suelo: 'piedra', cosa: { tipo: 'renacuajo', bandera: 'pecas', texto: [
       dice('pecas', '¡Las ranas del Eclipse! Que conste que no estaba asustado.'),

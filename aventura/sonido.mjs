@@ -126,6 +126,31 @@ export class Sonido {
 
   nota(semitono, t = 0, dur = .25, vol = .18, tipo = 'triangle') { this.tono({ f: 523.25 * Math.pow(2, semitono / 12), dur, vol, tipo, t }); }
 
+  /**
+   * Una nota de la rueda del molino, una octava por debajo de la canción: el golpe de la madera y una voz que
+   * entra resbalando (`desliz`) y se queda un poco desafinada (`desafino`, en semitonos). Una copia a 9 céntimos
+   * hace que bata, como madera vieja. Más fuerte cuanto más cerca está la rana (`cerca`, de .3 a 1).
+   */
+  canta({ s, dur = 1.2, desafino = 0, desliz, cerca = 1 }) {
+    const c = this.ctx; if (!c) return;
+    const t0 = c.currentTime, C4 = 261.63;
+    const fin = C4 * Math.pow(2, (s + desafino) / 12), ini = C4 * Math.pow(2, (s + (desliz ?? desafino)) / 12);
+    const g = c.createGain(), vol = .16 * cerca;
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + .05); g.gain.exponentialRampToValueAtTime(.0005, t0 + dur);
+    g.connect(this.master);
+    for (const [k, a, cents] of [[1, 1, 0], [1, .5, 9], [2, .28, 0], [3, .09, -5]]) {
+      const o = c.createOscillator(), og = c.createGain(), d = Math.pow(2, cents / 1200);
+      o.type = 'sine';
+      o.frequency.setValueAtTime(ini * k * d, t0);
+      o.frequency.exponentialRampToValueAtTime(fin * k * d, t0 + .4);
+      og.gain.value = a;
+      o.connect(og).connect(g);
+      o.start(t0); o.stop(t0 + dur + .05);
+    }
+    this.tono({ f: 150, f2: 70, dur: .12, vol: .22 * cerca });
+    this.ruido({ dur: .07, vol: .1 * cerca, filtro: 'lowpass', f: 600 });
+  }
+
   /** Un efecto por evento del núcleo (con un límite para no saturar). */
   evento(e) {
     if (!this.ctx || !this.activo) return;
@@ -206,6 +231,22 @@ export class Sonido {
       case 'pisoton': this.tono({ f: 170, f2: 60, dur: .18, vol: .35 }); this.nota(12, .05, .15, .08); break;
       case 'volteo': this.tono({ f: 320, f2: 640, dur: .2, tipo: 'triangle', vol: .14 }); this.tono({ f: 900, dur: .12, tipo: 'square', vol: .04, t: .05 }); break;
       case 'se-endereza': this.tono({ f: 200, f2: 300, dur: .15, vol: .08 }); break;
+      // La rueda del molino: cruje al arrancar, canta, y el agua baja por el caz hasta la acequia.
+      case 'rueda-cruje':
+        this.tono({ f: 70, f2: 45, dur: .45, vol: .28 * e.cerca });
+        this.ruido({ dur: .55, vol: .2 * e.cerca, f: 180, f2: 420, q: 9 });
+        this.ruido({ dur: .4, vol: .14 * e.cerca, f: 620, f2: 260, q: 11, t: .3 });
+        break;
+      case 'rueda-nota': this.canta(e); break;
+      case 'agua-corre':
+        this.ruido({ dur: .45, vol: .16, filtro: 'lowpass', f: 1600, f2: 400 });
+        this.ruido({ dur: 4.6, vol: .12, filtro: 'lowpass', f: 450, f2: 1500, ataque: .7 });
+        break;
+      case 'agua-llega':
+        this.ruido({ dur: .7, vol: .24, filtro: 'lowpass', f: 1500, f2: 250 });
+        this.tono({ f: 300, f2: 90, dur: .3, vol: .14 });
+        for (let i = 0; i < 4; i++) this.tono({ f: 300 + R() * 250, f2: 700 + R() * 300, dur: .06, vol: .06, t: .25 + i * .09 });
+        break;
       case 'guardar': break;
       default: break;
     }

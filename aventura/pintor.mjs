@@ -3,9 +3,9 @@
 // el agua animada, las cosas y los personajes ordenados por altura, la luz y los efectos.
 // Sin shadowBlur ni ctx.filter: en iPhone cuestan demasiado.
 
-import { SUELO, RANAS, VOLTERETA, AVISOS, REMOLINO, barridoRemolino } from './nucleo.mjs';
+import { SUELO, RANAS, VOLTERETA, AVISOS, REMOLINO, RUEDA, barridoRemolino } from './nucleo.mjs';
 import { BICHOS, pintarBichos } from './bichos.mjs';
-import { lienzo, azar, pintarSuelo, pintarCosas, decorar, LUCES_MOLINO } from './escenario.mjs';
+import { lienzo, azar, pintarSuelo, pintarCosas, pintarLechoSeco, decorar, LUCES_MOLINO } from './escenario.mjs';
 
 export { lienzo, azar };
 
@@ -310,10 +310,18 @@ export class Pintor {
       for (let dy = -1; dy <= 1 && todo; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && !esArbol(x + dx, y + dy)) { todo = false; break; }
       if (todo) interiores.add(i);
     }
+    // El caz del molino se pinta con agua, con sus orillas y su talud como el resto; mientras va seco, su lecho
+    // va encima. Sin la piedra cantora no cambia, así que el lecho se queda pintado en el suelo.
+    const cauce = av.cauce?.length ? av.cauce : null, antes = cauce?.map(c => av.suelo[av.i(c.x, c.y)]);
+    if (cauce) for (const c of cauce) av.suelo[av.i(c.x, c.y)] = SUELO.agua;
     pintarSuelo(g, av, S, rnd, { mazmorra, interiores });
+    if (cauce) cauce.forEach((c, k) => { av.suelo[av.i(c.x, c.y)] = antes[k]; });
+    let seco = cauce && cauce.some(c => c.lleno < 1) ? pintarLechoSeco(av, S) : null;
+    if (seco && !av.molino) { g.drawImage(seco.lienzo, seco.x * S, seco.y * S); seco = null; }
     // Agua (para el brillo animado) y árboles sueltos (se dibujan con los personajes).
     const agua = [];
     for (let y = 0; y < av.alto; y++) for (let x = 0; x < av.ancho; x++) if (av.sueloEn(x, y) === SUELO.agua) agua.push([x, y]);
+    const enAgua = new Set(agua.map(([x, y]) => y * av.ancho + x));
     // Los árboles junto a sitios por donde se anda son más pequeños (para no tapar el camino).
     const andable = (x, y) => av.dentro(x, y) && av.sueloEn(x, y) !== SUELO.agua && av.sueloEn(x, y) !== SUELO.muro && !enArbol.has(y * W + x);
     const arboles = av.cosas.filter(c => c.tipo === 'arbol' && !interiores.has(c.ty * W + c.tx)).map(c => {
@@ -328,7 +336,7 @@ export class Pintor {
       }
     }
     const deco = decorar(av, azar(id.length * 131 + 7), mazmorra);
-    this.nivel = { id, S, suelo, agua, arboles, antorchas, deco, mazmorra, sucio: false, av };
+    this.nivel = { id, S, suelo, agua, enAgua, seco, arboles, antorchas, deco, mazmorra, sucio: false, av };
     this.patronAgua = null;
   }
 
@@ -349,6 +357,7 @@ export class Pintor {
     g.imageSmoothingEnabled = true;
     g.drawImage(N.suelo, sx, sy, vw * N.S, vh * N.S, 0, 0, this.ancho, this.alto);
     this.aguaViva(av, t, ox, oy);
+    if (av.cauce?.length) this.caz(av, t);
     // Lo que va pegado al suelo (losas, puentes, nenúfares, sombras de los que vuelan).
     const x0 = Math.floor(ox) - 2, x1 = Math.ceil(ox + vw) + 2, y0 = Math.floor(oy) - 2, y1 = Math.ceil(oy + vh) + 4;
     const vis = c => c.x >= x0 && c.x <= x1 && c.y >= y0 && c.y <= y1;
@@ -429,6 +438,108 @@ export class Pintor {
     }
     g.restore();
     g.globalAlpha = 1;
+  }
+
+  // ───────────────────────── el caz del molino ─────────────────────────
+  /**
+   * El lecho seco tapa lo que el agua aún no ha alcanzado; delante del agua, espuma y barro que se oscurece.
+   * Después, el agua que corre, las ondas de una rana que el agua pilla dentro y las de la rueda cuando canta.
+   */
+  caz(av, t) {
+    const N = this.nivel, g = this.g, T = this.tile, m = av.molino, W = av.ancho;
+    const es = (x, y) => av.dentro(x, y) && av.esCauce[y * W + x] === 1;
+    // El agua nueva brilla y se mueve como la de siempre.
+    for (const c of av.cauce) {
+      const k = c.y * W + c.x;
+      if (c.lleno > 0 && !N.enAgua.has(k)) { N.enAgua.add(k); N.agua.push([c.x, c.y]); }
+    }
+    if (N.seco) {
+      const L = N.seco;
+      let alguno = false;
+      g.save(); g.beginPath();
+      for (const c of av.cauce) {
+        if (c.lleno >= 1) continue;
+        alguno = true;
+        // La casilla (y, de lado, hasta las esquinas redondeadas de la orilla), menos lo que ya lleva agua.
+        const f = c.lleno, a = (ex, ey) => (es(c.x + ex, c.y + ey) ? 0 : .5);
+        let x = c.x, y = c.y, w = 1, h = 1;
+        if (c.dx) { y -= a(0, -1); h += a(0, -1) + a(0, 1); } else { x -= a(-1, 0); w += a(-1, 0) + a(1, 0); }
+        if (c.dy > 0) { y += f; h -= f; } else if (c.dy < 0) h -= f; else if (c.dx > 0) { x += f; w -= f; } else w -= f;
+        g.rect(this.px(x), this.py(y), w * T, h * T);
+      }
+      if (alguno) { g.clip(); g.drawImage(L.lienzo, this.px(L.x), this.py(L.y), L.w * T, L.h * T); }
+      g.restore();
+      if (!alguno) N.seco = null;
+    }
+    if (!m) return;
+    g.lineCap = 'round';
+    // El frente del agua.
+    for (const c of av.cauce) {
+      if (c.lleno <= 0 || c.lleno >= 1) continue;
+      const f = c.lleno, ux = c.dx, uy = c.dy, vx = -uy, vy = ux;
+      const fx = c.x + .5 - ux * .5 + ux * f, fy = c.y + .5 - uy * .5 + uy * f;
+      const X = this.px(fx), Y = this.py(fy), delante = Math.min(.35, 1 - f) * T;
+      if (delante > 1) {
+        const gr = g.createLinearGradient(X, Y, X + ux * delante, Y + uy * delante);
+        gr.addColorStop(0, 'rgba(20,13,7,.55)'); gr.addColorStop(1, 'rgba(20,13,7,0)');
+        g.fillStyle = gr;
+        g.beginPath();
+        g.moveTo(X - vx * T * .46, Y - vy * T * .46); g.lineTo(X + vx * T * .46, Y + vy * T * .46);
+        g.lineTo(X + vx * T * .46 + ux * delante, Y + vy * T * .46 + uy * delante); g.lineTo(X - vx * T * .46 + ux * delante, Y - vy * T * .46 + uy * delante);
+        g.fill();
+      }
+      const onda = n => Math.sin(t * 9 + n * 2.3 + c.d) * T * .05;
+      const p0 = [X - vx * T * .44, Y - vy * T * .44], p1 = [X + vx * T * .44, Y + vy * T * .44];
+      const traza = () => {
+        g.beginPath(); g.moveTo(p0[0], p0[1]);
+        g.quadraticCurveTo(X - vx * T * .2 + ux * onda(1), Y - vy * T * .2 + uy * onda(1), X + ux * onda(2), Y + uy * onda(2));
+        g.quadraticCurveTo(X + vx * T * .2 + ux * onda(3), Y + vy * T * .2 + uy * onda(3), p1[0], p1[1]);
+        g.stroke();
+      };
+      g.strokeStyle = 'rgba(225,246,255,.3)'; g.lineWidth = T * .14; traza();
+      g.strokeStyle = 'rgba(248,253,255,.85)'; g.lineWidth = Math.max(1.5, T * .05); traza();
+      g.fillStyle = 'rgba(245,252,255,.8)';
+      for (let i = 0; i < 3; i++) {
+        const q = (i - 1) * .3 + Math.sin(t * 3 + i * 2) * .04, b = Math.abs(Math.sin(t * 5 + i * 1.7)) * T * .05;
+        g.beginPath(); g.arc(X + vx * T * q - ux * b, Y + vy * T * q - uy * b, T * (.025 + i * .008), 0, TAU); g.fill();
+      }
+    }
+    // El agua que corre por el caz.
+    for (const c of av.cauce) {
+      if (c.lleno <= 0) continue;
+      const ux = c.dx, uy = c.dy, vx = -uy, vy = ux;
+      for (let i = 0; i < 2; i++) {
+        const q = (t * 1.3 + i * .5 + c.d * .37) % 1;
+        if (q > c.lleno - .1) continue;
+        const o = (i ? .18 : -.2) + Math.sin(c.d * 3.1 + i) * .08;
+        const bx = c.x + .5 - ux * .5 + ux * q + vx * o, by = c.y + .5 - uy * .5 + uy * q + vy * o;
+        g.strokeStyle = `rgba(205,240,250,${.3 * Math.sin(q * Math.PI)})`; g.lineWidth = Math.max(1, T * .035);
+        g.beginPath(); g.moveTo(this.px(bx), this.py(by)); g.lineTo(this.px(bx + ux * .2), this.py(by + uy * .2)); g.stroke();
+      }
+    }
+    // Una rana que se queda dentro: el agua la rodea (y no se vuelve honda hasta que sale).
+    for (const r of Object.values(av.ranas)) {
+      const x = Math.floor(r.x), y = Math.floor(r.y);
+      if (r.salto || !es(x, y) || av.plataforma?.[y * W + x] >= 2) continue;
+      const c = av.cauce.find(k => k.x === x && k.y === y);
+      if (!c || c.lleno < .5) continue;
+      for (let i = 0; i < 2; i++) {
+        const q = (t * .9 + i * .5) % 1;
+        g.strokeStyle = `rgba(225,248,255,${.55 * (1 - q)})`; g.lineWidth = Math.max(1, T * .03);
+        g.beginPath(); g.ellipse(this.px(r.x), this.py(r.y + .04), T * (.24 + q * .34), T * (.1 + q * .14), 0, 0, TAU); g.stroke();
+      }
+    }
+    // La rueda canta: con cada nota, ondas en el agua donde entra.
+    const k = av.tiempo - m.notaEn;
+    if (k >= 0 && k < 1.5) {
+      const [bx, by] = this.baseRueda ?? [av.nivel.cauce.rueda[0], av.nivel.cauce.rueda[1] + .82];
+      for (let i = 0; i < 2; i++) {
+        const q = (k - i * .25) / 1.2;
+        if (q < 0 || q > 1) continue;
+        g.strokeStyle = `rgba(230,248,255,${.65 * (1 - q) * (m.fuerza ?? .55)})`; g.lineWidth = Math.max(1, T * .035);
+        g.beginPath(); g.ellipse(this.px(bx), this.py(by), T * (.45 + q * 1.15), T * (.12 + q * .3), 0, 0, TAU); g.stroke();
+      }
+    }
   }
 
   sombra(x, y, rx, ry = rx * .42, a = .28) {
@@ -1128,12 +1239,16 @@ export class Pintor {
    * del agua, mirando a la rana. Sin los dibujos, la de código.
    */
   carpa(c, av, t) {
+    // Si espera a que llegue el agua del caz, aún no está; cuando llega, sube despacio desde el fondo.
+    if (c.espera) { c.llegaEn = -1; return; }
+    if (c.llegaEn === -1) c.llegaEn = t;
+    const llega = c.llegaEn > 0 ? clamp((t - c.llegaEn) / 1.6, 0, 1) : 1;
     const dt = clamp(t - (this.carpaT ?? t), 0, .1);
     this.carpaT = t;
     const antes = this.asoma ?? 0;
     this.asoma = clamp(antes + (this.carpaHabla ? dt * 1.8 : -dt * 1.4), 0, 1);
     if (!this.spr['carpa:agua']) { this.carpaDeCodigo(c, t); return; }
-    const g = this.g, T = this.tile, a = this.asoma * this.asoma * (3 - 2 * this.asoma), bajo = 1 - a;
+    const g = this.g, T = this.tile, a = this.asoma * this.asoma * (3 - 2 * this.asoma), bajo = (1 - a) * llega;
     const x = c.tx + .5 + Math.sin(t * .45) * .15, y = c.ty + .55;
     if (bajo > .01) {
       // Sombra honda y la carpa bajo el agua.
@@ -1277,13 +1392,27 @@ export class Pintor {
 
   molino(c, av, t) {
     const g = this.g, T = this.tile, C = this.cosas;
-    // La rueda gira cuando vuelve la Piedra Cantora.
-    const gira = av.objetosClave?.has('piedra-cantora');
-    const ang = gira ? t * 1.2 : Math.sin(t * .7) * .03;
+    // La rueda gira cuando vuelve la Piedra Cantora: cruje, arranca despacio y tiembla con cada nota que da.
+    // El ángulo sigue el reloj del dibujo, así que no se para mientras alguien habla.
+    const m = av.molino;
+    let gira, ang, nota = null;
+    if (m) {
+      const dt = clamp(t - (this.ruedaT ?? t), 0, .1);
+      this.ruedaT = t;
+      this.ruedaAng = (this.ruedaAng ?? 0) + m.vel * dt;
+      const q = m.t - RUEDA.cruje, sacudida = m.arranca && q > 0 && q < .6 ? Math.sin(q * 30) * .07 * (1 - q / .6) : 0;
+      ang = this.ruedaAng + sacudida + Math.sin(t * .7) * .03 * clamp(1 - m.vel * 8, 0, 1);
+      gira = m.vel > .3;
+      const k = av.tiempo - m.notaEn;
+      if (k >= 0 && k < 1) nota = { k, fuerza: m.fuerza ?? .55 };
+    } else {
+      gira = av.objetosClave?.has('piedra-cantora');
+      ang = gira ? t * 1.2 : Math.sin(t * .7) * .03;
+    }
     if (this.spr.molino) {
       const { u, px, suelo, x0, y0 } = this.sitioMolino(c);
       this.pintado('molino', px, suelo);
-      if (this.spr.rueda) this.rueda(x0 + MOLINO.eje[0] * u, y0 + MOLINO.eje[1] * u, ang, gira, t);
+      if (this.spr.rueda) this.rueda(x0 + MOLINO.eje[0] * u, y0 + MOLINO.eje[1] * u, ang, gira, t, nota, av.cauce?.[0]);
       if (!av.banderas.has('jefe:molino')) this.cera(x0 + MOLINO.puertaX[0] * u, x0 + MOLINO.puertaX[1] * u, y0 + 700 * u, t);
       return;
     }
@@ -1310,10 +1439,15 @@ export class Pintor {
 
   /** La rueda pintada: gira alrededor del buje y después se aplasta en horizontal para verla de canto.
    *  El eje sale del encaje del muro; la parte de abajo queda bajo el agua del canal. */
-  rueda(xe, ye, ang, gira, t) {
+  rueda(xe, ye, ang, gira, t, nota = null, caz = null) {
     const g = this.g, T = this.tile, c = this.spr.rueda, w = c.width / this.dpr, h = c.height / this.dpr;
     const [, , ax, ay] = PINTADOS.rueda;
-    const X = this.px(xe + MOLINO.hueco), Y = this.py(ye), Xe = this.px(xe), agua = this.py(ye + .8);
+    let X = this.px(xe + MOLINO.hueco), Y = this.py(ye);
+    const Xe = this.px(xe), agua = this.py(ye + .8);
+    this.baseRueda = [xe + MOLINO.hueco, ye + .8];
+    // Con cada nota la madera tiembla (se ve aunque se juegue sin sonido); la primera, más.
+    const tiembla = nota ? nota.fuerza * Math.exp(-nota.k * 4.5) : 0;
+    if (tiembla > .01) { X += Math.sin(t * 83) * T * .045 * tiembla; Y += Math.cos(t * 71) * T * .028 * tiembla; }
     g.fillStyle = '#24160b'; g.fillRect(Xe, Y - T * .07, X - Xe, T * .14);
     g.fillStyle = 'rgba(255,214,150,.3)'; g.fillRect(Xe, Y - T * .07, X - Xe, T * .035);
     const pinta = (img, dx, alfa) => {
@@ -1323,7 +1457,9 @@ export class Pintor {
     pinta(this.spr.ruedaFondo, T * .15, .9);
     pinta(c, 0, 1);
     // Lo que queda bajo el agua: encima, otra vez el agua del canal (sin recortes, que cuestan en el iPhone).
-    const N = this.nivel, ax0 = xe + MOLINO.hueco - .75, ay0 = ye + .8, an = 1.6, al = .45;
+    // Mientras el caz va seco, el agua se queda en el canal (no tapa el lecho seco que hay debajo).
+    const N = this.nivel, ax0 = xe + MOLINO.hueco - .75, ay0 = ye + .8, an = 1.6, hasta = caz ? clamp(caz.y - ay0, .05, .45) : .45;
+    const al = caz ? hasta + (.45 - hasta) * caz.lleno : .45;
     g.globalAlpha = .74;
     g.drawImage(N.suelo, ax0 * N.S, ay0 * N.S, an * N.S, al * N.S, this.px(ax0), agua, an * T, al * T);
     g.globalAlpha = 1;
@@ -1335,6 +1471,16 @@ export class Pintor {
       const f = (t * 1.6 + i / 4) % 1;
       g.fillStyle = `rgba(230,248,255,${.6 * (1 - f)})`;
       g.beginPath(); g.arc(X + T * (.3 + f * .25) * (i % 2 ? 1 : -1), agua - T * (.25 * Math.sin(f * Math.PI)), T * .04, 0, TAU); g.fill();
+    }
+    // Y la nota se ve: arcos que suben de la rueda sobre el agua del canal.
+    if (nota && nota.k < .9) {
+      g.lineCap = 'round';
+      for (let i = 0; i < 2; i++) {
+        const q = nota.k / .9 - i * .18;
+        if (q <= 0) continue;
+        g.strokeStyle = `rgba(255,236,196,${.75 * nota.fuerza * (1 - q)})`; g.lineWidth = Math.max(1.5, T * .055 * (1 - q * .6));
+        g.beginPath(); g.arc(X, Y, T * (.95 + q * 1.1), -Math.PI / 2 - .6, -Math.PI / 2 + .6); g.stroke();
+      }
     }
   }
 

@@ -146,8 +146,14 @@ La Avispa mareada se queda quieta más tiempo y es cuando más daño recibe. Hac
    - Recibe a las ranas: «La charca se secó una vez. Yo estaba aquí. ¿Dónde estabais vosotras?». Nadie contesta.
    - Se gana entre las dos. En la pelea se habla sin parar el juego: Bruma grita «¡AHORA!» cuando se clava, la Avispa grita «¡No volveré a pasar sed!» al enfurecerse y Lunar se da cuenta de que «está asustada». Cuando a la Avispa le queda poco, Solar le deja el golpe a Lunar: «Lunar. *Tuya.*».
    - Al rendirse, la música se calla. Sus hermanas no llegaron al otoño. Oyó una voz que brillaba. Solar: «Bebe del canal. Como todas.». La Avispa: «Decidles a los renacuajos que…», y no acaba. Solar: «Se lo diremos.».
-5. **Final.** La piedra vuelve a vibrar. «Gira. ¿La oyes?» «La oigo.» Un silencio que no se puede saltar. Lunar cree que le tocó un poco más; Solar: «Lo sé.». La Carpa, desde el canal: suena desafinada, como ella. Tres noches le costó pedir ayuda. Las raíces tampoco cantan. «Id vosotras delante. Yo ya no llego tan lejos.»
-6. **Epílogo.** La rueda canta, aunque no del todo afinada. Los renacuajos vuelven a casa; Pecas el último, despacio, para que Bruma no tenga que correr. Bajo las Raíces Huecas, algo cava hacia la isla. La Corona brilla un poco más: ya no le basta con susurrar. Continuará.
+5. **Final.** La piedra vuelve a vibrar. Un silencio que no se puede saltar. Lunar cree que le tocó un poco más; Solar: «Lo sé.».
+6. **La vuelta al patio (jugable).** Antes del epílogo se vuelve al patio del molino, con control, sin música y sin bichos. Se siente lo que se ha cambiado sin que nadie lo diga:
+   - La rueda cruje, arranca despacio y toca el principio de La Canción de la Charca, **un pelín desafinada**: la primera nota entra resbalando desde abajo. La madera tiembla con cada nota, así que se nota aunque se juegue sin sonido.
+   - El agua baja por el caz, que estaba seco y agrietado, pasa bajo la pasarela y llega a la acequia. Si una rana se queda dentro, el agua la rodea y espera a que salga.
+   - Al tercer golpe de rueda, Lunar: «¿La oyes?». Solar: «La oigo.». Es la vuelta del principio del capítulo («¿Lo oyes?» «No oigo nada.»).
+   - Donde el caz da a la acequia sube la Abuela Carpa: suena desafinada, como ella. Tres noches le costó pedir ayuda. Las raíces tampoco cantan. «Id vosotras delante. Yo ya no llego tan lejos.»
+   - La Avispa bebe del canal, como todas.
+7. **Epílogo.** La rueda canta, aunque no del todo afinada. Los renacuajos vuelven a casa; Pecas el último, despacio, para que Bruma no tenga que correr. Bajo las Raíces Huecas, algo cava hacia la isla. La Corona brilla un poco más: ya no le basta con susurrar. Continuará.
 
 ### Cómo se presenta
 

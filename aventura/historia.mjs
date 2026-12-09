@@ -50,7 +50,7 @@ export const PROLOGO = [
  */
 export const EPILOGO = [
   {
-    texto: 'La rueda volvió a cantar, aunque no del todo afinada. Los renacuajos volvieron a casa. Pecas iba el último, despacio, para que Bruma no tuviera que correr.',
+    texto: 'La rueda cantó toda la noche, torcida y sin parar. Los renacuajos volvieron a casa. Pecas iba el último, despacio, para que Bruma no tuviera que correr.',
     fondo: 'img/epilogo-casa.webp', desde: [.75, .25, 1.15], hasta: [.45, .38, 1.05], dura: 15, luciernagas: 12,
     luces: [{ x: .865, y: .23, r: .08, color: AGUA, fuerza: .7, canta: true, pulso: .5, enciende: [.5, 2.5] }]
   },
@@ -119,7 +119,10 @@ export const BARKS = {
   mia: { quien: 'avispa', textos: ['¡Mía!', '¡^MÍA^!', '¡Fuera de mi agua!'], prob: .35, espera: 7 },
   sed: { quien: 'avispa', textos: ['¡No volveré a pasar ^sed^!'], porPelea: true, prioridad: 3 },
   asustada: { quien: 'lunar', textos: ['Solar… está *asustada*.'], porPelea: true, prioridad: 2 },
-  tuya: { quien: 'solar', textos: ['Lunar. *Tuya.*'], porPelea: true, prioridad: 3 }
+  tuya: { quien: 'solar', textos: ['Lunar. *Tuya.*'], porPelea: true, prioridad: 3 },
+  // Al volver a cantar la rueda, en el patio: lo contrario del principio («¿Lo oyes?» «No oigo nada.»).
+  'la-oyes': { quien: 'lunar', textos: ['¿La oyes?'], una: true, prioridad: 2 },
+  'la-oigo': { quien: 'solar', textos: ['La oigo.'], una: true, prioridad: 2 }
 };
 
 const cumple = (c, banderas) => typeof c.si === 'function' ? c.si(banderas) : banderas.has(c.si);

@@ -72,7 +72,8 @@ Los personajes de la historia están pintados. La Abuela Carpa nada bajo el agua
 
      Las dos cosas la dejan mareada, y entonces es cuando más daño recibe.
    - **Al rendirse.** Confiesa que una voz que brillaba como una corona la convenció de que el agua era suya. Solar la deja beber del canal, y ella pide perdón a los renacuajos.
-   - **El final.** Aparece la piedra cantora, que hace girar la rueda y cierra el capítulo. Solar: «Tú saltabas y yo empujaba. Mitad y mitad». La Abuela Carpa reconoce que ella también tardó en pedir ayuda.
+   - **El final.** Aparece la piedra cantora. Lunar: «Mitad y mitad, ¿no? Yo creo que me tocó un poco más.».
+   - **La vuelta al patio.** Antes del epílogo se vuelve fuera, con control y sin música. La rueda cruje, arranca y canta el principio de La Canción de la Charca un poco desafinada (la madera tiembla en cada nota). El agua baja por el caz seco hasta la acequia, y allí asoma la Abuela Carpa, que reconoce que ella también tardó en pedir ayuda. Si nadie va hacia el agua, habla igual a los 40 s.
 4. **Epílogo.** El agua vuelve a correr y los renacuajos vuelven a casa. Pero bajo las Raíces Huecas algo cava hacia la isla, y la Corona brilla un poco más fuerte. Continuará en el Capítulo II.
 
 ## Enemigos

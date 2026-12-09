@@ -38,6 +38,8 @@ let estado = 'cargando';
 let cam = { x: 0, y: 0 };
 let t = 0, ultimo = performance.now(), tiempoJugado = 0;
 let cola = [], linea = null, dialogoEn = 0, finalPendiente = false;
+// Tras la piedra cantora: adónde se vuelve (el patio del molino) y cuándo; y cuándo empieza el epílogo.
+let vueltaPendiente = null, vueltaEn = 0, epilogoEn = 0;
 let movido = false;
 
 const controles = new Controles({
@@ -97,7 +99,7 @@ function empezar(guardado) {
   registro.empezar({ version: VERSION, pantalla: `${innerWidth}×${innerHeight}`, partida: guardado ? 'continuando' : 'nueva' });
   banderasVistas = new Set(av.banderas); quieto = null;
   tiempoJugado = guardado?.tiempo ?? 0;
-  cola = []; linea = null; finalPendiente = false;
+  cola = []; linea = null; finalPendiente = false; vueltaPendiente = null; vueltaEn = 0; epilogoEn = 0;
   ocultarFrases(); frasesPelea.clear(); focoCharla = null; juegoEl.classList.remove('charla');
   pintor.arrepentida = null; pintor.carpaHabla = false;
   $('#portada').hidden = true;
@@ -141,10 +143,12 @@ function bucle(ahora) {
     tiempoJugado += dt;
     procesar(av.eventos());
     vigilarRegistro(dt);
+    if (vueltaEn && t >= vueltaEn && !cola.length && !linea) { const v = vueltaPendiente; vueltaEn = 0; vueltaPendiente = null; av.volverA(v); procesar(av.eventos()); }
+    if (epilogoEn && t >= epilogoEn && !cola.length && !linea) { epilogoEn = 0; finCapitulo(); return; }
     if (cola.length && !linea && t >= dialogoEn) abrirDialogo();
     // Los consejos esperan a que acabe la pelea, a que la Avispa arrepentida se vaya y a que acabe el tesoro,
     // para no taparlos.
-    else if (!cola.length && !linea && estado === 'jugando' && !juegoEl.classList.contains('jefe') && !pintor.arrepentida && !av.trofeo) apuntarConsejos();
+    else if (!cola.length && !linea && estado === 'jugando' && !juegoEl.classList.contains('jefe') && !pintor.arrepentida && !av.trofeo && !(av.final && !av.final.hecho)) apuntarConsejos();
   } else if (estado === 'portada') {
     // De fondo, la orilla respira (las ranas quietas).
     av.actualizar(dt, {}); av.eventos();
@@ -191,12 +195,17 @@ function procesar(eventos) {
     sonido.evento(e);
     apuntarSuceso(e);
     switch (e.tipo) {
-      case 'nivel':
+      case 'nivel': {
+        // En la vuelta al patio no hay rótulo ni música: solo la rueda.
         if (sinTituloZona) sinTituloZona = false;
-        else mostrarZona(e.nombre, av.nivel.oscuro ? 'MAZMORRA' : 'CAPÍTULO I');
+        else if (!e.final) mostrarZona(e.nombre, av.nivel.oscuro ? 'MAZMORRA' : 'CAPÍTULO I');
         sonido.musica(e.musica);
+        // Y la Avispa, ya sin miedo, bebe del canal como todas (no se va volando).
+        const a = e.final && av.nivel.final?.avispa;
+        pintor.arrepentida = a ? { nivel: e.id, x: a[0], y: a[1], mira: -1, bebe: true } : pintor.arrepentida?.nivel === e.id ? pintor.arrepentida : null;
         colocarCamara();
         break;
+      }
       case 'dialogo': cola.push(...e.lineas); break;
       case 'aviso': avisar(e.texto, e.clave); break;
       case 'sin-camino': {
@@ -210,7 +219,14 @@ function procesar(eventos) {
         cola.push({ quien: 'tesoro', texto: e.texto ?? '¡Un tesoro!', objeto: e.objeto });
         if (e.despues) cola.push(...e.despues);
         dialogoEn = t + .75;
-        if (e.final) finalPendiente = true;
+        if (e.vuelta) vueltaPendiente = e.vuelta;
+        break;
+      case 'final':
+        // La Abuela Carpa, donde el caz da a la acequia. Después, el epílogo.
+        taparConsejo();
+        cola.push(...e.lineas);
+        dialogoEn = t + .3;
+        finalPendiente = true;
         break;
       case 'guardar': case 'rescate': guardar(); break;
       case 'salida': salir(); break;
@@ -280,6 +296,9 @@ function objetivoCamara() {
   let x = r.x + r.vx * .3, y = r.y - .35 + r.vy * .3;
   const j = av.enemigos.find(e => e.tipo === 'jefe' && e.estado !== 'dormido' && !e.muerto);
   if (j) { x = x * .62 + j.x * .38; y = y * .62 + (j.y - 1) * .38; }
+  // En la vuelta al patio, mientras la rueda arranca y canta, la cámara la deja ver (la rana sigue en pantalla).
+  const rueda = av.nivel.cauce?.rueda;
+  if (av.final && !av.final.hecho && rueda && av.cantando()) { x = x * .6 + rueda[0] * .4; y = y * .6 + (rueda[1] + 1.5) * .4; }
   // Mientras se habla, la cámara se acerca a quien habla (entre ella y la rana) y lo sube un poco sobre la caja.
   if (estado === 'dialogo' && focoCharla) {
     x = x * .45 + focoCharla[0] * .55; y = y * .45 + focoCharla[1] * .55 + pintor.vistaH * .12;
@@ -544,11 +563,13 @@ function cerrarDialogo() {
   pintor.carpaHabla = false;
   sonido.callar(false);
   sonido.atenuar(1);
-  // La Avispa arrepentida se va volando cuando acaba de hablar.
-  if (pintor.arrepentida) pintor.arrepentida.vete = true;
+  // La Avispa arrepentida se va volando cuando acaba de hablar (en el patio se queda bebiendo).
+  if (pintor.arrepentida && !pintor.arrepentida.bebe) pintor.arrepentida.vete = true;
   juegoEl.classList.remove('sin-controles');
   soltar();
-  if (finalPendiente) { finalPendiente = false; estado = 'jugando'; setTimeout(finCapitulo, 2200); return; }
+  // Tras la piedra: un momento y al patio. Tras la Abuela Carpa: un momento mirando el agua y el epílogo.
+  if (vueltaPendiente && !vueltaEn) vueltaEn = t + 1;
+  if (finalPendiente) { finalPendiente = false; epilogoEn = t + 2.2; }
   estado = 'jugando';
 }
 dlg.addEventListener('pointerdown', e => { e.preventDefault(); sonido.despertar(); avanzarDialogo(); });
@@ -641,6 +662,8 @@ function frasesDe(e) {
     case 'picado': if (e.jefe) decir('mia'); break;
     case 'jefe-furia': decir('sed'); decir('asustada'); break;
     case 'jefe-aparece': frasesPelea.clear(); break;
+    // La rueda vuelve a cantar: lo contrario del principio del capítulo («¿Lo oyes?» «No oigo nada.»).
+    case 'rueda-nota': if (e.i === 2) { decir('la-oyes'); decir('la-oigo'); } break;
     default: break;
   }
 }
@@ -651,6 +674,8 @@ function ocultarFrases() {
 
 function finCapitulo() {
   // Primero el epílogo (lo que se ha arreglado y lo que viene); luego el resumen, sobre las dos ranas al atardecer.
+  av.banderas.add('visto:epilogo');
+  guardar();
   verCine(EPILOGO, 'epilogo', resumenCapitulo);
 }
 function resumenCapitulo() {
@@ -668,7 +693,12 @@ function resumenCapitulo() {
   soltar();
   $('#fin').hidden = false;
 }
-$('#f-seguir').addEventListener('click', () => { $('#fin').hidden = true; quitarLamina(); sonido.musica(av.nivel.musica); estado = 'jugando'; });
+$('#f-seguir').addEventListener('click', () => {
+  $('#fin').hidden = true; quitarLamina(); pintor.arrepentida = null;
+  // Tras la vuelta al patio, la orilla vuelve a ser la de siempre (con sus puertas y sus bichos), ya con el agua.
+  if (av.final) { sinTituloZona = true; av.cargar(av.nivelId, av.checkpoint); procesar(av.eventos()); }
+  sonido.musica(av.nivel.musica); estado = 'jugando';
+});
 $('#f-portada').addEventListener('click', () => { $('#fin').hidden = true; aPortada(); });
 
 // ───────────────────────── menús ─────────────────────────

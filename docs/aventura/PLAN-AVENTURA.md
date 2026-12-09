@@ -55,6 +55,8 @@ La historia, «La Canción de la Charca», está en `docs/aventura/HISTORIA.md`:
   - **El cuaderno es un diario.**
 - [x] Bustos en el diálogo: quien habla, grande e iluminado; quien escucha, enfrente y en penumbra. Cada línea tiene apuntada su cara (`retratos.mjs`).
 - [x] Los 20 bustos con expresiones (`docs/aventura/DIBUJOS-RETRATOS.md`): pintados y conectados.
+- [x] La vuelta al patio antes del epílogo (`HISTORIA.md`, «La vuelta al patio»): la rueda cruje y canta un poco desafinada, la madera tiembla en cada nota, el agua baja por el caz seco hasta la acequia y allí espera la Abuela Carpa. Sin dibujos nuevos: el caz, el agua y los arcos de la nota se pintan con código.
+- [ ] Más ritmo en el camino al molino: que el escenario enseñe qué hacer sin carteles (ver la rueda parada al otro lado del agua, una pasarela a la que solo llega Lunar, juncos que al cortarlos sueltan agua y abren paso a Solar).
 - [ ] Probar en un iPhone de verdad las voces, los silencios y la música callada.
 
 ### 2. Un mundo que explorar

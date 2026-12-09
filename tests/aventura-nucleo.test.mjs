@@ -338,7 +338,7 @@ test('molino: la Avispa del Molino — picados, aguijones devueltos con el escud
   mirar(av, 0, -1);
   const ultimo = pulsar(av, 'espada');
   const c = ultimo.find(e => e.tipo === 'cofre');
-  assert.ok(c?.final, 'el cofre final cierra el capítulo');
+  assert.deepEqual(c?.vuelta, { nivel: 'orilla', entrada: 'desde-molino' }, 'el cofre final devuelve al patio del molino');
   assert.ok(av.objetosClave.has('piedra-cantora'));
 });
 

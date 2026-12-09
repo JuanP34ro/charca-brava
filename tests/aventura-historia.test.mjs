@@ -101,7 +101,7 @@ function lineasDelCapitulo() {
     ...(n.disparadores ?? []).flatMap(d => d.dialogo ?? []), ...(n.alEntrar ?? []),
     ...Object.values(n.grupos ?? {}).flatMap(g => g.dialogo ?? []),
     ...Object.values(n.leyenda ?? {}).flatMap(l => [l.cosa?.texto, l.cosa?.despues, ...(l.cosa?.segun ?? []).map(s => s.lineas)].flat().filter(x => x && typeof x === 'object')),
-    ...(n.arena?.dialogo ?? []), ...(n.arena?.dialogoFin ?? [])
+    ...(n.arena?.dialogo ?? []), ...(n.arena?.dialogoFin ?? []), ...(n.final?.dialogo ?? [])
   ]);
 }
 
@@ -160,7 +160,7 @@ test('diálogos: cuadros cortos, escenas cortas, marcas bien cerradas y silencio
   const escenas = Object.values(NIVELES).flatMap(n => [
     n.alEntrar, ...(n.disparadores ?? []).map(d => d.dialogo), ...Object.values(n.grupos ?? {}).map(g => g.dialogo),
     ...Object.values(n.leyenda ?? {}).flatMap(l => [l.cosa?.despues, ...(l.cosa?.segun ?? []).map(x => x.lineas), l.cosa?.tipo === 'renacuajo' && l.cosa.texto]),
-    n.arena?.dialogo, n.arena?.dialogoFin
+    n.arena?.dialogo, n.arena?.dialogoFin, n.final?.dialogo
   ]).filter(Array.isArray);
   let fijos = 0;
   for (const esc of escenas) {
@@ -255,7 +255,7 @@ test('carpa: habla al llegar al arroyo, y después da la pista de lo que falta',
   assert.match(pista(), /dos/, 'luego: las puertas del molino piden dos');
   assert.match(pista(), /volved/, 'y si caéis, volved');
   av.banderas.add('jefe:molino');
-  assert.match(pista(), /desafinada/, 'al final: la rueda suena, pero no del todo afinada');
+  assert.match(pista(), /raíces/, 'al final: el agua vuelve, y algo más abajo suena raro');
 });
 
 // ───────────────────────── caer y aprender ─────────────────────────
@@ -317,12 +317,15 @@ test('final: la Avispa confiesa lo de la corona y el cofre de la piedra reparte 
   const r = activa(av);
   av.interactuar(cofre, r);
   const ev = av.eventos().find(e => e.tipo === 'cofre');
-  assert.ok(ev.final);
+  assert.deepEqual(ev.vuelta, { nivel: 'orilla', entrada: 'desde-molino' }, 'el cofre de la piedra devuelve al patio del molino');
   const despues = ev.despues.map(l => l.texto).join(' ');
   assert.match(despues, /Mitad y mitad/, 'el mérito se reparte (y Lunar cree que le tocó un poco más)');
-  assert.ok(['solar', 'lunar', 'carpa'].every(q => ev.despues.some(l => l.quien === q)));
-  assert.match(despues, /desafinada/, 'la piedra canta, pero no del todo: el final cuesta algo');
-  assert.match(despues, /raíces/, 'y la Abuela Carpa anuncia lo que viene');
+  assert.ok(['solar', 'lunar'].every(q => ev.despues.some(l => l.quien === q)));
+  // Lo demás se dice fuera, con el agua corriendo: la Abuela Carpa donde el caz da a la acequia.
+  const carpa = NIVELES.orilla.final.dialogo, dice = carpa.map(l => l.texto).join(' ');
+  assert.ok(carpa.filter(l => l.quien !== 'silencio').every(l => l.quien === 'carpa'));
+  assert.match(dice, /desafinada/, 'la piedra canta, pero no del todo: el final cuesta algo');
+  assert.match(dice, /raíces/, 'y la Abuela Carpa anuncia lo que viene');
   assert.ok(av.banderas.has('cofre:piedra-cantora'));
   assert.ok(consejosNuevos(av.banderas).some(c => c.id === 'merito'));
 });

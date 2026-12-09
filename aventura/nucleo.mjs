@@ -83,6 +83,30 @@ export const VOLTERETA = Object.freeze({ dur: .3, vel: 6.6, espera: .28 });
  *  Solar se alinea con lo que empuja. */
 export const AYUDA = Object.freeze({ memoria: .2, apunta: .45, giro: 1.35, centrar: 2.6 });
 
+/**
+ * La rueda del molino cuando vuelve a cantar. Segundos desde que se llega al patio: `cruje` (la madera, tres noches
+ * quieta), `primera` (la primera nota), `agua` (el agua sale por el caz). `vel`: radianes por segundo de la rueda;
+ * `aguaVel`: casillas por segundo que avanza el agua por el caz seco. `fin`: segundos desde la última nota hasta que
+ * la Abuela Carpa puede hablar (para no cortar la canción).
+ */
+export const RUEDA = Object.freeze({ cruje: .7, primera: 1.9, agua: 2.4, vel: 1.2, aguaVel: 3, fin: 1.4 });
+/**
+ * Lo que canta la rueda al arrancar: el principio de la Canción de la Charca (semitonos sobre do5, como sonido.nota),
+ * un poco desafinado. `en`: segundos desde la primera nota. `desafino`: cuánto se tuerce cada nota (semitonos);
+ * `desliz`: de dónde sale (la primera arranca muy baja y no llega del todo). Tras la primera, la rueda coge ritmo.
+ */
+export const CANCION_RUEDA = Object.freeze([
+  { s: -3, en: 0, dur: 2, desafino: -.3, desliz: -1 },
+  { s: 2, en: 1.7, dur: 1.3, desafino: .12 },
+  { s: 4, en: 2.32, dur: 1.2, desafino: -.18 },
+  { s: 6, en: 2.94, dur: 1.8, desafino: -.25, desliz: -.45 },
+  { s: 4, en: 4.18, dur: 1.2, desafino: .1 },
+  { s: 2, en: 4.8, dur: 1.2, desafino: -.14 },
+  { s: -1, en: 5.42, dur: 1.2, desafino: .16 },
+  { s: -3, en: 6.04, dur: 1.3, desafino: -.2 },
+  { s: -1, en: 6.66, dur: 2.6, desafino: -.3, desliz: -.6 }
+].map(Object.freeze));
+
 const MOVIBLE = new Set(['juncos', 'vasija', 'tronco', 'bloque', 'puerta', 'cerradura']);
 const RADIO = .3, SALTO_DUR = .42, SALTO_MAX = 2.45, EMPUJE_T = .26;
 const VIDA_INICIAL = 6; // medios corazones: 3 corazones
@@ -102,15 +126,16 @@ export function caraDe(dx, dy, anterior = 'frente') {
 export function leerMapa(filas, leyenda = {}) {
   const alto = filas.length, ancho = Math.max(...filas.map(f => f.length));
   const suelo = new Uint8Array(ancho * alto).fill(SUELO.hierba);
-  const cosas = [];
+  const cosas = [], cauce = [];
   for (let y = 0; y < alto; y++) for (let x = 0; x < ancho; x++) {
     const c = filas[y][x] ?? '.';
     const def = leyenda[c] ?? LEYENDA[c];
     if (!def) throw new Error(`Carácter de mapa desconocido «${c}» en (${x}, ${y})`);
     suelo[y * ancho + x] = SUELO[def.suelo];
     if (def.cosa) cosas.push({ ...def.cosa, tx: x, ty: y });
+    if (def.cauce) cauce.push([x, y]);
   }
-  return { ancho, alto, suelo, cosas };
+  return { ancho, alto, suelo, cosas, cauce };
 }
 
 let siguienteId = 1;
@@ -143,11 +168,23 @@ export class Aventura {
     const mapa = leerMapa(nivel.mapa, nivel.leyenda);
     Object.assign(this, { ancho: mapa.ancho, alto: mapa.alto, suelo: mapa.suelo });
     this.plataforma = new Uint8Array(this.ancho * this.alto); // 1 nenúfar · 2 puente · 3 tronco flotante
+    // La vuelta al patio tras la piedra cantora (nivel.final): sin bichos ni puertas, hasta que acaba en el epílogo.
+    const fin = nivel.final;
+    this.final = fin && this.banderas.has(fin.requiere) && !this.banderas.has(fin.hecho) ? { t: 0, hecho: false } : null;
+    this.prepararCauce(nivel.cauce, mapa.cauce);
     this.cosas = []; this.enemigos = []; this.objetos = []; this.proyectiles = []; this.babas = [];
-    this.placas = []; this.grupos = new Map(); this.disparadores = (nivel.disparadores ?? []).map(d => ({ ...d }));
+    this.placas = []; this.grupos = new Map();
+    // En la vuelta no hay escenas ni salidas: solo el patio, la rueda y el agua.
+    this.disparadores = this.final ? [] : (nivel.disparadores ?? []).map(d => ({ ...d }));
     this.saliendo = null; this.trofeo = null; this.avisoFuria = false;
     const todas = [...mapa.cosas, ...(nivel.cosas ?? []).map(c => ({ ...c }))];
     for (const c of todas) this.crear(c);
+    // En la vuelta, la Abuela Carpa espera donde el caz da a la acequia; asoma cuando llega el agua.
+    const carpa = this.final && fin.carpa && this.cosas.find(c => c.tipo === 'carpa');
+    if (carpa) {
+      [carpa.tx, carpa.ty] = fin.carpa; carpa.x = carpa.tx + .5; carpa.y = carpa.ty + .5;
+      carpa.espera = !this.aguaLlegada();
+    }
     // Troncos que ya se tiraron al agua en otra visita.
     for (const b of this.banderas) {
       const m = b.match(/^flota:(.+):(\d+),(\d+)$/);
@@ -179,10 +216,10 @@ export class Aventura {
     // Un bloque o tronco que ni desde su sitio llega a nada útil no se vigila (no tiene adónde volver mejor).
     for (const c of this.cosas) if (c.casa) c.sinMeta = !this.llegaDesdeCasa(c);
     for (const d of this.disparadores) d.dentro = this.dentroDe(d, this.ranas[this.activa]);
-    this.emitir('nivel', { id, nombre: nivel.nombre, musica: nivel.musica });
+    this.emitir('nivel', { id, nombre: nivel.nombre, musica: this.final ? null : nivel.musica, final: Boolean(this.final) });
     if (nivel.alEntrar && !this.banderas.has('entrar:' + id)) {
       this.banderas.add('entrar:' + id);
-      this.emitir('dialogo', { lineas: nivel.alEntrar });
+      if (!this.final) this.emitir('dialogo', { lineas: nivel.alEntrar });
     }
   }
 
@@ -190,7 +227,7 @@ export class Aventura {
     const o = { id: siguienteId++, ...c };
     if (o.tx !== undefined) { o.x = o.tx + .5; o.y = o.ty + .5; }
     o.tx = Math.floor(o.x); o.ty = Math.floor(o.y);
-    if (ENEMIGOS.has(o.tipo)) return this.nuevoEnemigo(o);
+    if (ENEMIGOS.has(o.tipo)) return this.final ? null : this.nuevoEnemigo(o);
     if (OBJETOS.has(o.tipo)) {
       // Las luciérnagas del mapa se recogen una sola vez.
       o.clave = `luz:${this.nivelId}:${o.tx},${o.ty}`;
@@ -309,6 +346,7 @@ export class Aventura {
     const memo = this.memo;
     for (const k of ['espada', 'habilidad', 'cambiar']) if (mando[k]) memo[k] = AYUDA.memoria;
     this.tiempo += dt;
+    this.moverMolino(dt);
     if (this.trofeo) {
       this.trofeo.t += dt;
       if (this.trofeo.t >= this.trofeo.dur) { const t = this.trofeo; this.trofeo = null; this.ranas[t.rana].trofeo = false; this.emitir('trofeo-fin', { objeto: t.objeto }); }
@@ -340,6 +378,7 @@ export class Aventura {
     this.mecanismos(dt);
     this.vigilarAtascos(dt);
     this.disparar();
+    this.revisarFinal(dt);
     this.buscarInteraccion();
     void r;
   }
@@ -792,12 +831,20 @@ export class Aventura {
       if (d < 1.5 && !lider.salto) { p.espera = false; this.emitir('reunidas', { rana: p.id }); }
       return;
     }
-    p.rutaT -= dt;
-    if (p.rutaT <= 0 && !lider.salto) {
-      p.rutaT = .22;
-      p.ruta = d > 1.25 ? this.ruta(p.id, p.x, p.y, lider.x, lider.y) : null;
-      p.sinCamino = d > 1.6 && !p.ruta;
-      if (!p.sinCamino) { p.sinCaminoT = 0; p.avisada = false; }
+    // Mientras baja el agua por el caz, la compañera no se mete en él; si estaba dentro, sale a la orilla.
+    const mojado = this.molino?.corre && !this.molino.llegado ? (x, y) => this.cazMojado(x, y) : null;
+    p.aOrilla = Boolean(mojado?.(Math.floor(p.x), Math.floor(p.y)));
+    if (p.aOrilla) { p.ruta = this.orillaDelCaz(p); p.rutaT = .22; p.sinCamino = false; }
+    else {
+      p.rutaT -= dt;
+      if (p.rutaT <= 0 && !lider.salto) {
+        p.rutaT = .22;
+        // Si es la otra la que está en el caz, espera en la orilla (no es que no pueda seguirla).
+        const enCaz = Boolean(mojado?.(Math.floor(lider.x), Math.floor(lider.y)));
+        p.ruta = d > 1.25 && !enCaz ? this.ruta(p.id, p.x, p.y, lider.x, lider.y, mojado) : null;
+        p.sinCamino = d > 1.6 && !p.ruta && !enCaz;
+        if (!p.sinCamino) { p.sinCaminoT = 0; p.avisada = false; }
+      }
     }
     // Si la otra se queda atrás un rato sin poder seguir, se avisa (una vez).
     if (p.sinCamino && !p.avisada) {
@@ -805,10 +852,10 @@ export class Aventura {
       if (p.sinCaminoT > .7) { p.avisada = true; this.emitir('sin-camino', { rana: p.id }); }
     }
     let tx = 0, ty = 0;
-    if (p.ruta && d > 1.15) {
+    if (p.ruta && (d > 1.15 || p.aOrilla)) {
       while (p.ruta.length > 1 && hyp(p.ruta[0][0] + .5 - p.x, p.ruta[0][1] + .5 - p.y) < .45) p.ruta.shift();
       const [cx, cy] = p.ruta[0];
-      const objetivo = p.ruta.length === 1 ? [lider.x, lider.y] : [cx + .5, cy + .5];
+      const objetivo = p.ruta.length === 1 && !p.aOrilla ? [lider.x, lider.y] : [cx + .5, cy + .5];
       const v = RANAS[p.id].vel * (d > 3.2 ? 1.25 : .95);
       const [nx, ny] = norm(objetivo[0] - p.x, objetivo[1] - p.y);
       tx = nx * v; ty = ny * v;
@@ -823,10 +870,38 @@ export class Aventura {
     this.comprobarAgua(p);
   }
 
-  /** Camino por casillas (búsqueda en anchura, 8 direcciones sin cortar esquinas). */
-  ruta(rana, x0, y0, x1, y1) {
+  /** Mientras baja el agua, ¿es esta una casilla del caz que se va a mojar? (La pasarela no.) */
+  cazMojado(x, y) {
+    const m = this.molino;
+    if (!m?.corre || m.llegado || !this.dentro(x, y)) return false;
+    const k = this.i(x, y);
+    return this.esCauce[k] === 1 && this.suelo[k] !== SUELO.agua && this.plataforma[k] < 2;
+  }
+
+  /** El camino más corto de la rana a una casilla fuera del caz mojado (la orilla o la pasarela). */
+  orillaDelCaz(p) {
+    const W = this.ancho, ini = this.i(Math.floor(p.x), Math.floor(p.y)), previo = new Map([[ini, -1]]), cola = [ini];
+    while (cola.length) {
+      const k = cola.shift(), x = k % W, y = (k / W) | 0;
+      if (k !== ini && !this.cazMojado(x, y)) {
+        const camino = [];
+        for (let j = k; j !== ini; j = previo.get(j)) camino.unshift([j % W, (j / W) | 0]);
+        return camino;
+      }
+      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        const nx = x + dx, ny = y + dy;
+        if (!this.pisable(p.id, nx, ny) || previo.has(this.i(nx, ny))) continue;
+        previo.set(this.i(nx, ny), k); cola.push(this.i(nx, ny));
+      }
+    }
+    return null;
+  }
+
+  /** Camino por casillas (búsqueda en anchura, 8 direcciones sin cortar esquinas). `evita(x, y)`: casillas a rodear. */
+  ruta(rana, x0, y0, x1, y1, evita = null) {
     const ax = Math.floor(x0), ay = Math.floor(y0), bx = Math.floor(x1), by = Math.floor(y1);
     if (!this.pisable(rana, bx, by)) return null;
+    const pisable = evita ? (r, x, y) => this.pisable(r, x, y) && !evita(x, y) : (r, x, y) => this.pisable(r, x, y);
     const n = this.ancho * this.alto, previo = new Int32Array(n).fill(-1);
     const inicio = this.i(ax, ay), fin = this.i(bx, by);
     const cola = [inicio]; previo[inicio] = inicio;
@@ -837,8 +912,8 @@ export class Aventura {
       const x = k % this.ancho, y = (k / this.ancho) | 0;
       for (const [dx, dy] of V) {
         const nx = x + dx, ny = y + dy;
-        if (!this.pisable(rana, nx, ny)) continue;
-        if (dx && dy && (!this.pisable(rana, x + dx, y) || !this.pisable(rana, x, y + dy))) continue;
+        if (!pisable(rana, nx, ny)) continue;
+        if (dx && dy && (!pisable(rana, x + dx, y) || !pisable(rana, x, y + dy))) continue;
         const nk = this.i(nx, ny);
         if (previo[nk] !== -1) continue;
         previo[nk] = k; cola.push(nk);
@@ -1595,6 +1670,131 @@ export class Aventura {
     if (this.nivel.arena.dialogoFin) this.emitir('dialogo', { lineas: this.nivel.arena.dialogoFin });
   }
 
+  // ───────────────────────── el caz y la rueda del molino ─────────────────────────
+  /**
+   * El caz de salida del molino (casillas marcadas con `cauce` en la leyenda): seco hasta que la rueda vuelve a
+   * cantar. El agua lo recorre desde `def.desde` (bajo la rueda), casilla a casilla, en el orden de este recorrido.
+   * Ya lleno si la piedra está puesta y el agua llegó otra vez (`def.bandera`).
+   */
+  prepararCauce(def, casillas = []) {
+    const W = this.ancho;
+    this.cauce = []; this.esCauce = new Uint8Array(W * this.alto); this.molino = null;
+    if (!def || !casillas.length) return;
+    const en = new Map(casillas.map(([x, y]) => [y * W + x, { x, y, d: Infinity, dx: 0, dy: 1, lleno: 0 }]));
+    for (const k of en.keys()) this.esCauce[k] = 1;
+    const ini = en.get(def.desde[1] * W + def.desde[0]);
+    if (!ini) throw new Error('El caz no empieza en ' + def.desde);
+    ini.d = 0;
+    const cola = [ini];
+    while (cola.length) {
+      const c = cola.shift();
+      for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) {
+        const n = en.get((c.y + dy) * W + c.x + dx);
+        if (!n || n.d <= c.d + 1) continue;
+        n.d = c.d + 1; n.dx = dx; n.dy = dy; cola.push(n);
+      }
+    }
+    this.cauce = [...en.values()].filter(c => c.d < Infinity).sort((a, b) => a.d - b.d);
+    // Por dónde sale el agua al final: hacia el agua que ya había.
+    const boca = this.cauce[this.cauce.length - 1];
+    for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) if (this.sueloEn(boca.x + dx, boca.y + dy) === SUELO.agua && !this.esCauce[this.i(boca.x + dx, boca.y + dy)]) { boca.sale = [dx, dy]; break; }
+    const canta = this.objetosClave.has(def.objeto), lleno = canta && this.banderas.has(def.bandera);
+    for (const c of this.cauce) if (lleno) { c.lleno = 1; this.suelo[this.i(c.x, c.y)] = SUELO.agua; }
+    if (canta) {
+      this.molino = lleno
+        ? { t: 99, ang: 0, vel: RUEDA.vel, arranca: false, nota: CANCION_RUEDA.length, notaEn: -99, llegado: true }
+        : { t: 0, ang: 0, vel: 0, arranca: true, nota: 0, notaEn: -99, crujio: false, corre: false, llegado: false };
+    }
+  }
+
+  /** ¿Está la rueda arrancando y cantando su frase? (Hasta un poco después de la última nota.) */
+  cantando() {
+    const m = this.molino;
+    return Boolean(m?.arranca) && m.t < RUEDA.primera + CANCION_RUEDA[CANCION_RUEDA.length - 1].en + RUEDA.fin;
+  }
+
+  /** ¿Ha llegado ya el agua al final del caz? (Sin caz, sí.) */
+  aguaLlegada() { return !this.nivel.cauce || !this.cauce.length || Boolean(this.molino?.llegado); }
+
+  /** De 0 (lejos) a 1 (al lado): lo cerca que está la rana activa de la rueda (para el volumen de su canción). */
+  cercaDeRueda() {
+    const r = this.ranas?.[this.activa], [x, y] = this.nivel.cauce?.rueda ?? [0, 0];
+    return r ? clamp(1 - (hyp(r.x - x, r.y - y) - 3) / 12, .3, 1) : 1;
+  }
+
+  /**
+   * La rueda, cuando vuelve la piedra cantora: al llegar al patio cruje, arranca despacio, canta el principio de
+   * la Canción de la Charca (un poco desafinada) y suelta el agua por el caz.
+   */
+  moverMolino(dt) {
+    const m = this.molino;
+    if (!m) return;
+    m.t += dt;
+    const [x, y] = this.nivel.cauce.rueda;
+    if (m.arranca && !m.crujio && m.t >= RUEDA.cruje) { m.crujio = true; this.emitir('rueda-cruje', { x, y, cerca: this.cercaDeRueda() }); }
+    const meta = !m.arranca || m.t >= RUEDA.cruje ? RUEDA.vel : 0;
+    // Arranca despacio, como algo pesado que lleva tres noches quieto.
+    m.vel += (meta - m.vel) * Math.min(1, dt * (m.arranca ? .55 : 3));
+    m.ang += m.vel * dt;
+    while (m.arranca && m.nota < CANCION_RUEDA.length && m.t >= RUEDA.primera + CANCION_RUEDA[m.nota].en) {
+      m.notaEn = this.tiempo; m.fuerza = m.nota === 0 ? 1 : .55;
+      this.emitir('rueda-nota', { ...CANCION_RUEDA[m.nota], i: m.nota, x, y, cerca: this.cercaDeRueda() });
+      m.nota++;
+    }
+    if (m.arranca && !m.corre && m.t >= RUEDA.agua) {
+      m.corre = true;
+      const c = this.cauce[0];
+      this.emitir('agua-corre', { x: c.x + .5, y: c.y + .2 });
+    }
+    if (m.corre && !m.llegado) this.llenarCauce(m.t - RUEDA.agua);
+  }
+
+  /** El agua avanza por el caz. Una casilla con una rana encima se moja, pero no se vuelve agua hasta que se aparta. */
+  llenarCauce(seg) {
+    const m = this.molino, frente = seg * RUEDA.aguaVel;
+    let todo = true;
+    for (const c of this.cauce) {
+      c.lleno = clamp(frente - c.d, 0, 1);
+      if (c.lleno < 1) { todo = false; continue; }
+      const k = this.i(c.x, c.y);
+      if (this.suelo[k] === SUELO.agua) continue;
+      const encima = this.plataforma[k] < 2 && Object.values(this.ranas).some(r => !r.salto && Math.floor(r.x) === c.x && Math.floor(r.y) === c.y);
+      c.mojando = encima;
+      if (encima) { todo = false; continue; }
+      this.suelo[k] = SUELO.agua;
+    }
+    if (!todo) return;
+    m.llegado = true;
+    this.banderas.add(this.nivel.cauce.bandera);
+    const b = this.cauce[this.cauce.length - 1], [sx, sy] = b.sale ?? [b.dx, b.dy];
+    this.emitir('agua-llega', { x: b.x + .5 + sx * .6, y: b.y + .5 + sy * .6 });
+    const carpa = this.cosas.find(c => c.tipo === 'carpa' && c.espera);
+    if (carpa) { carpa.espera = false; this.emitir('burbujas', { x: carpa.x, y: carpa.y }); }
+    this.emitir('guardar', {});
+  }
+
+  /**
+   * La vuelta acaba al llegar al agua de la acequia (nivel.final.zona) con el agua ya allí y la canción acabada,
+   * o, si no se va, a los `espera` segundos. Entonces habla la Abuela Carpa y después viene el epílogo.
+   */
+  revisarFinal(dt) {
+    const f = this.final, def = this.nivel.final;
+    if (!f || f.hecho) return;
+    f.t += dt;
+    const cantada = !this.cantando();
+    // Sin el agua no hay Abuela Carpa: si una rana se queda dentro del caz, se la espera.
+    if (!this.aguaLlegada()) return;
+    if (!(cantada && this.dentroDe(def.zona, this.ranas[this.activa])) && f.t < def.espera) return;
+    f.hecho = true;
+    this.emitir('final', { lineas: def.dialogo });
+  }
+
+  /** Pasa a otro sitio sin puerta (tras la piedra cantora, de la sala de la rueda al patio del molino). */
+  volverA({ nivel, entrada }) {
+    this.saliendo = { nivel, entrada };
+    this.emitir('salida', { nivel, entrada });
+  }
+
   // ───────────────────────── interacción ─────────────────────────
   buscarInteraccion() {
     const r = this.ranas[this.activa];
@@ -1607,7 +1807,7 @@ export class Aventura {
       else if (c.tipo === 'cofre' && !c.abierto && !c.escondido) accion = 'Abrir';
       else if (c.tipo === 'cerradura' && !c.abierta) accion = this.llaves > 0 ? 'Abrir' : 'Cerrada';
       else if (c.tipo === 'renacuajo' && !c.rescatado) accion = 'Hablar';
-      else if (c.tipo === 'carpa' && this.banderas.has('disp:' + c.bandera)) accion = 'Hablar';
+      else if (c.tipo === 'carpa' && this.banderas.has('disp:' + c.bandera) && !c.espera && !(this.final && !this.final.hecho)) accion = 'Hablar';
       if (!accion) continue;
       const w = c.w ?? 1;
       const cx = c.tx + w / 2, cy = c.ty + .5;
@@ -1651,7 +1851,7 @@ export class Aventura {
       else this.objetosClave.add(objeto);
       r.trofeo = true; r.vx = r.vy = 0; r.cara = 'frente';
       this.trofeo = { rana: r.id, objeto, t: 0, dur: 1.9, x: c.x, y: c.y };
-      this.emitir('cofre', { x: c.x, y: c.y, objeto, texto: c.texto, final: c.final, despues: c.despues });
+      this.emitir('cofre', { x: c.x, y: c.y, objeto, texto: c.texto, vuelta: c.vuelta, despues: c.despues });
       this.emitir('guardar', {});
     }
   }

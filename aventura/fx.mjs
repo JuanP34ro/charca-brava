@@ -154,6 +154,21 @@ export class Efectos {
         this.luzBreve(e.x, e.y - .3, 1.3, .7, .2);
         break;
       case 'se-endereza': this.echar(4, () => humo(e.x, e.y, 'rgba(225,215,185,', .3)); break;
+      // La rueda del molino arranca (polvo del eje), canta (gotas de las palas, la primera más) y suelta el agua.
+      case 'rueda-cruje':
+        this.agitar(1.5);
+        this.echar(9, () => humo(e.x - .3, e.y, 'rgba(205,185,150,', .3));
+        break;
+      case 'rueda-nota':
+        this.echar(e.i === 0 ? 9 : 4, () => gota(e.x + (R() - .5) * .5, e.y + .7));
+        this.luzBreve(e.x, e.y, 1.3, e.i === 0 ? .45 : .28, .5);
+        break;
+      case 'agua-corre': this.onda(e.x, e.y); this.echar(10, () => gota(e.x, e.y)); break;
+      case 'agua-llega':
+        this.agitar(1);
+        this.onda(e.x, e.y); this.onda(e.x, e.y, .25); this.onda(e.x, e.y, .5);
+        this.echar(16, () => gota(e.x, e.y));
+        break;
       default: break;
     }
     void av;

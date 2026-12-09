@@ -68,7 +68,7 @@ calla(1400, true) // fijo: no se puede saltar
 ```
 
 - Como mucho **2 silencios por escena**, de entre 0,5 y 1,6 s.
-- Solo **1 o 2 fijos en todo el capítulo**: el de antes de «Decidles a los renacuajos que…» y el de después de «La oigo.».
+- Solo **1 o 2 fijos en todo el capítulo**: el de antes de «Decidles a los renacuajos que…» y el de cuando la piedra vuelve a vibrar.
 - Un cuadro que solo dice «…» cuenta como silencio con cara: como mucho uno por escena.
 
 ### Música
@@ -168,6 +168,7 @@ Bocadillos que salen sobre quien habla mientras se juega. Están en `BARKS` (`hi
 | Solar devuelve un aguijón | «¡Devuelto!» | Lunar |
 | Solar encuentra el escudo | «Te queda bien.» (una vez) | Lunar |
 | La Avispa se enfurece | «¡No volveré a pasar ^sed^!», y después «Solar… está *asustada*.» | La Avispa y Lunar |
+| La rueda del molino da su tercera nota (en la vuelta al patio) | «¿La oyes?» y «La oigo.» (una vez): la vuelta de «¿Lo oyes?» «No oigo nada.» del principio | Lunar y Solar |
 
 Reglas:
 

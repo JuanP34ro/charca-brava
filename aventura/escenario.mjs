@@ -659,6 +659,108 @@ function pintarMazmorra(g, m, forma) {
   }
 }
 
+// ───────────────────────── el caz seco ─────────────────────────
+/**
+ * El lecho del caz del molino mientras no lleva agua: barro agrietado en placas, guijarros y hojas secas,
+ * sombra bajo la orilla de arriba y barro oscuro donde toca el agua de siempre. El suelo del nivel se pinta
+ * con el caz lleno; esto va encima, solo donde ese suelo pinta agua: las casillas del caz y las esquinas de
+ * tierra redondeadas hacia él. Devuelve { lienzo, x, y, w, h } (en casillas: la esquina y el tamaño).
+ */
+export function pintarLechoSeco(av, S) {
+  const W = av.ancho, H = av.alto, cauce = av.cauce;
+  const es = (x, y) => av.dentro(x, y) && av.esCauce[y * W + x] === 1;
+  const aguaDeSiempre = (x, y) => av.dentro(x, y) && !es(x, y) && av.sueloEn(x, y) === SUELO.agua;
+  const tierra = (x, y) => av.dentro(x, y) && !es(x, y) && (TIERRA.has(av.sueloEn(x, y)) || av.sueloEn(x, y) === SUELO.muro);
+  let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  for (const c of cauce) { x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); x1 = Math.max(x1, c.x); y1 = Math.max(y1, c.y); }
+  x0--; y0--; x1 += 2; y1 += 2;
+  const w = x1 - x0, h = y1 - y0, c = lienzo(w * S, h * S), g = c.getContext('2d');
+  g.scale(S, S); g.translate(-x0, -y0);
+  g.imageSmoothingEnabled = true;
+  // Dónde: el caz menos el talud de la orilla de arriba (que el suelo ya pinta: la pared de la zanja vista de
+  // frente), y las esquinas de tierra redondeadas hacia él por arriba (las de abajo las tapa ese talud).
+  const R = .42, TALUD = .4, sitio = new Path2D();
+  const arriba = k => (tierra(k.x, k.y - 1) ? TALUD : 0);
+  for (const k of cauce) sitio.rect(k.x, k.y + arriba(k), 1, 1 - arriba(k));
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    if (!tierra(x, y)) continue;
+    for (const sx of [-1, 1]) {
+      if (!es(x + sx, y) || !es(x, y - 1)) continue;
+      const cx = x + (sx > 0 ? 1 : 0), cy = y;
+      sitio.moveTo(cx - sx * R, cy); sitio.arcTo(cx, cy, cx, cy + R, R); sitio.lineTo(cx, cy); sitio.closePath();
+    }
+  }
+  const rnd = azar(cauce.length * 97 + W * 13 + H);
+  g.save();
+  g.clip(sitio);
+  // Barro seco: base con manchas grandes, claras (lo más seco) y oscuras (lo que aún guarda algo de humedad).
+  g.fillStyle = '#58432f'; g.fillRect(x0, y0, w, h);
+  for (const k of cauce) for (let i = 0; i < 6; i++) pon(g, rnd() < .5 ? '#7f6548' : '#3e2e1f', k.x + rnd(), k.y + rnd(), .25 + rnd() * .35, .3 + rnd() * .25);
+  // Grietas finas que lo parten en placas: una rejilla movida al azar, cada nudo unido (casi siempre) con el de
+  // la derecha y el de abajo; las placas, un poco más claras en el centro (se curvan al secarse).
+  const P = .27, cols = Math.ceil(w / P) + 2, filas = Math.ceil(h / P) + 2, nudo = [];
+  for (let j = 0; j < filas; j++) for (let i = 0; i < cols; i++) nudo.push([x0 + (i - .5 + (j % 2) * .5 + (rnd() - .5) * .7) * P, y0 + (j - .5 + (rnd() - .5) * .7) * P * .87]);
+  const grieta = new Path2D(), luz = new Path2D();
+  const une = (a, b) => {
+    const mx = (a[0] + b[0]) / 2 + (rnd() - .5) * P * .3, my = (a[1] + b[1]) / 2 + (rnd() - .5) * P * .3;
+    grieta.moveTo(a[0], a[1]); grieta.quadraticCurveTo(mx, my, b[0], b[1]);
+    luz.moveTo(a[0] + .011, a[1] + .013); luz.quadraticCurveTo(mx + .011, my + .013, b[0] + .011, b[1] + .013);
+  };
+  // Filas desplazadas media celda: cada nudo se une a la derecha y a los dos de abajo, y se quitan algunas
+  // uniones al azar, así las placas salen de formas distintas (no ladrillos).
+  for (let j = 0; j < filas; j++) for (let i = 0; i < cols; i++) {
+    const a = nudo[j * cols + i], d = j % 2;
+    if (i + 1 < cols && rnd() < .82) une(a, nudo[j * cols + i + 1]);
+    if (j + 1 < filas) {
+      if (i - 1 + d >= 0 && rnd() < .6) une(a, nudo[(j + 1) * cols + i - 1 + d]);
+      if (i + d < cols && rnd() < .6) une(a, nudo[(j + 1) * cols + i + d]);
+    }
+    pon(g, '#927758', a[0] + P / 2, a[1] + P * .45, P * .3, .28);
+  }
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(205,175,130,.22)'; g.lineWidth = .013; g.stroke(luz);
+  g.strokeStyle = 'rgba(26,16,9,.82)'; g.lineWidth = .02; g.stroke(grieta);
+  // Hondo: sombra bajo la pared de arriba y en las de los lados; el borde de abajo, con algo de luz;
+  // barro oscuro donde toca el agua de siempre.
+  const banda = (k, dx, dy, desde, ancho, color) => {
+    const ax = k.x + (dx > 0 ? 1 - desde : dx < 0 ? desde : 0), ay = k.y + (dy > 0 ? 1 - desde : dy < 0 ? desde : 0);
+    const gr = g.createLinearGradient(dx ? ax : 0, dy ? ay : 0, dx ? ax - dx * ancho : 0, dy ? ay - dy * ancho : 0);
+    gr.addColorStop(0, color); gr.addColorStop(1, color.replace(/[\d.]+\)$/, '0)'));
+    g.fillStyle = gr;
+    // A lo largo del caz, solo su casilla (para no oscurecer dos veces); en los extremos, hasta la esquina redondeada.
+    const a = (ex, ey) => (es(k.x + ex, k.y + ey) ? 0 : .5);
+    if (dy) g.fillRect(k.x - a(-1, 0), dy > 0 ? ay - ancho : ay, 1 + a(-1, 0) + a(1, 0), ancho);
+    else g.fillRect(dx > 0 ? ax - ancho : ax, k.y - a(0, -1), ancho, 1 + a(0, -1) + a(0, 1));
+  };
+  for (const k of cauce) {
+    for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) {
+      if (es(k.x + dx, k.y + dy)) continue;
+      if (aguaDeSiempre(k.x + dx, k.y + dy)) banda(k, dx, dy, 0, .5, 'rgba(22,14,8,.7)');
+      else if (dy < 0) banda(k, dx, dy, arriba(k), .4, 'rgba(12,8,4,.68)');
+      else if (dy > 0) { banda(k, dx, dy, 0, .2, 'rgba(12,8,4,.3)'); banda(k, dx, dy, 0, .05, 'rgba(235,205,160,.3)'); }
+      else banda(k, dx, dy, 0, .28, 'rgba(12,8,4,.5)');
+    }
+  }
+  // Guijarros y hojas secas.
+  for (const k of cauce) {
+    for (let i = 0; i < 2 + Math.floor(rnd() * 2); i++) {
+      const x = k.x + .15 + rnd() * .7, y = k.y + .45 + rnd() * .45, r = .035 + rnd() * .04;
+      g.fillStyle = 'rgba(20,12,6,.45)'; g.beginPath(); g.ellipse(x + .012, y + .018, r, r * .75, 0, 0, TAU); g.fill();
+      g.fillStyle = rnd() < .5 ? '#8d8576' : '#9a8a72'; g.beginPath(); g.ellipse(x, y, r, r * .75, rnd() * 3, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(255,245,220,.35)'; g.beginPath(); g.ellipse(x - r * .3, y - r * .3, r * .35, r * .25, 0, 0, TAU); g.fill();
+    }
+    if (rnd() < .45) {
+      const x = k.x + .2 + rnd() * .6, y = k.y + .45 + rnd() * .4, a = rnd() * TAU;
+      g.fillStyle = rnd() < .5 ? '#a4652c' : '#8a5a2a';
+      g.beginPath(); g.ellipse(x, y, .09, .035, a, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(60,30,10,.5)'; g.lineWidth = .01;
+      g.beginPath(); g.moveTo(x - Math.cos(a) * .08, y - Math.sin(a) * .08); g.lineTo(x + Math.cos(a) * .08, y + Math.sin(a) * .08); g.stroke();
+    }
+  }
+  g.restore();
+  return { lienzo: c, x: x0, y: y0, w, h };
+}
+
 // ───────────────────────── decorado que se dibuja con los personajes ─────────────────────────
 /**
  * Juncos en el agua, lotos, setas que brillan y rayos de luz. Nunca cerca de lo que se usa para jugar
@@ -678,6 +780,7 @@ export function decorar(av, rnd, mazmorra) {
   const libre = (x, y) => !av.cosas.some(c => c.tx === x && c.ty === y);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x, t = suelo(x, y);
+    if (av.esCauce?.[i]) continue; // el caz del molino, seco o con agua, va limpio
     if (mazmorra) {
       const muro = suelo(x, y - 1) === SUELO.muro || suelo(x - 1, y) === SUELO.muro || suelo(x + 1, y) === SUELO.muro;
       if (t === SUELO.piedra && libre(x, y) && !cerca.has(i) && muro && rnd() < .12) {
