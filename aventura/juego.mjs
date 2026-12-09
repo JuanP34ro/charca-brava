@@ -299,6 +299,18 @@ function objetivoCamara() {
   // En la vuelta al patio, mientras la rueda arranca y canta, la cámara la deja ver (la rana sigue en pantalla).
   const rueda = av.nivel.cauce?.rueda;
   if (av.final && !av.final.hecho && rueda && av.cantando()) { x = x * .6 + rueda[0] * .4; y = y * .6 + (rueda[1] + 1.5) * .4; }
+  // Miradores: en algunos sitios la cámara sube un poco para enseñar adónde se va (el molino tras la acequia).
+  if (!av.final) for (const m of av.nivel.miradores ?? []) {
+    if (r.x < m.x || r.x > m.x + m.w || r.y < m.y || r.y > m.y + m.h) continue;
+    const k = m.peso * clamp((m.y + m.h - r.y) / m.rampa, 0, 1) * clamp((r.y - m.y) / 1.5, 0, 1);
+    x = x * (1 - k) + m.mira[0] * k; y = y * (1 - k) + m.mira[1] * k;
+  }
+  // Mientras baja la acequia crecida, la cámara deja ver la orilla que asoma (la rana sigue en pantalla).
+  const C = av.crecida;
+  if (C && (C.estado === 'bajando' || av.tiempo - (C.hasta ?? -99) < 1.2)) {
+    const cx = C.casillas.reduce((a, c) => a + c.x + .5, 0) / C.casillas.length;
+    x = x * .65 + cx * .35;
+  }
   // Mientras se habla, la cámara se acerca a quien habla (entre ella y la rana) y lo sube un poco sobre la caja.
   if (estado === 'dialogo' && focoCharla) {
     x = x * .45 + focoCharla[0] * .55; y = y * .45 + focoCharla[1] * .55 + pintor.vistaH * .12;
@@ -664,6 +676,9 @@ function frasesDe(e) {
     case 'jefe-aparece': frasesPelea.clear(); break;
     // La rueda vuelve a cantar: lo contrario del principio del capítulo («¿Lo oyes?» «No oigo nada.»).
     case 'rueda-nota': if (e.i === 2) { decir('la-oyes'); decir('la-oigo'); } break;
+    // La acequia crecida: los juncos ceden y el agua se va; al bajar del todo, el tronco ya sirve.
+    case 'presa': decir('se-va'); break;
+    case 'crecida-baja': decir('me-toca'); break;
     default: break;
   }
 }

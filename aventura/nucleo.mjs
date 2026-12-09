@@ -89,6 +89,12 @@ export const AYUDA = Object.freeze({ memoria: .2, apunta: .45, giro: 1.35, centr
  * `aguaVel`: casillas por segundo que avanza el agua por el caz seco. `fin`: segundos desde la última nota hasta que
  * la Abuela Carpa puede hablar (para no cortar la canción).
  */
+/**
+ * La acequia crecida (nivel.crecida): mientras una mata de juncos le tapa la salida (`presa`), el agua cubre la
+ * orilla. Al cortarla, tras `espera` segundos el agua se retira a `vel` casillas por segundo, empezando por la
+ * casilla más lejos de la acequia, y lo que era agua queda en arena.
+ */
+export const CRECIDA = Object.freeze({ espera: .35, vel: 1.15 });
 export const RUEDA = Object.freeze({ cruje: .7, primera: 1.9, agua: 2.4, vel: 1.2, aguaVel: 3, fin: 1.4 });
 /**
  * Lo que canta la rueda al arrancar: el principio de la Canción de la Charca (semitonos sobre do5, como sonido.nota),
@@ -126,7 +132,7 @@ export function caraDe(dx, dy, anterior = 'frente') {
 export function leerMapa(filas, leyenda = {}) {
   const alto = filas.length, ancho = Math.max(...filas.map(f => f.length));
   const suelo = new Uint8Array(ancho * alto).fill(SUELO.hierba);
-  const cosas = [], cauce = [];
+  const cosas = [], cauce = [], crecida = [];
   for (let y = 0; y < alto; y++) for (let x = 0; x < ancho; x++) {
     const c = filas[y][x] ?? '.';
     const def = leyenda[c] ?? LEYENDA[c];
@@ -134,8 +140,9 @@ export function leerMapa(filas, leyenda = {}) {
     suelo[y * ancho + x] = SUELO[def.suelo];
     if (def.cosa) cosas.push({ ...def.cosa, tx: x, ty: y });
     if (def.cauce) cauce.push([x, y]);
+    if (def.crecida) crecida.push([x, y]);
   }
-  return { ancho, alto, suelo, cosas, cauce };
+  return { ancho, alto, suelo, cosas, cauce, crecida };
 }
 
 let siguienteId = 1;
@@ -172,6 +179,7 @@ export class Aventura {
     const fin = nivel.final;
     this.final = fin && this.banderas.has(fin.requiere) && !this.banderas.has(fin.hecho) ? { t: 0, hecho: false } : null;
     this.prepararCauce(nivel.cauce, mapa.cauce);
+    this.prepararCrecida(nivel.crecida, mapa.crecida);
     this.cosas = []; this.enemigos = []; this.objetos = []; this.proyectiles = []; this.babas = [];
     this.placas = []; this.grupos = new Map();
     // En la vuelta no hay escenas ni salidas: solo el patio, la rueda y el agua.
@@ -245,6 +253,8 @@ export class Aventura {
     if (o.tipo === 'cofre') { o.abierto = this.banderas.has('cofre:' + o.bandera); if (o.oculto && !this.banderas.has(o.oculto)) o.escondido = true; }
     if (o.tipo === 'cerradura') { o.abierta = this.banderas.has('puerta:' + o.bandera); }
     if (o.tipo === 'juncos' || o.tipo === 'vasija') o.vivo = true;
+    // Los juncos que tapaban la acequia, si ya se cortaron, no vuelven a crecer.
+    if (o.presa && this.crecida?.estado === 'baja') o.vivo = false;
     if (o.tipo === 'edificio') { o.w = o.w ?? 1; o.h = o.h ?? 1; }
     this.cosas.push(o);
     return o;
@@ -347,6 +357,7 @@ export class Aventura {
     for (const k of ['espada', 'habilidad', 'cambiar']) if (mando[k]) memo[k] = AYUDA.memoria;
     this.tiempo += dt;
     this.moverMolino(dt);
+    this.moverCrecida(dt);
     if (this.trofeo) {
       this.trofeo.t += dt;
       if (this.trofeo.t >= this.trofeo.dur) { const t = this.trofeo; this.trofeo = null; this.ranas[t.rana].trofeo = false; this.emitir('trofeo-fin', { objeto: t.objeto }); }
@@ -560,8 +571,9 @@ export class Aventura {
     const suelo = this.suelo[k];
     if (suelo === SUELO.agua && this.plataforma[k] === 0) {
       if (c.tipo !== 'tronco') return false;
-      // Solo cae donde hace de puente: al otro lado tiene que haber tierra. En el agua ancha, se lo llevaría la corriente.
-      if (!this.tierraFirme(nx + dx, ny + dy)) {
+      // Solo cae donde hace de puente: al otro lado tiene que haber tierra. En el agua ancha (también en la acequia
+      // crecida, que tira hacia la salida), se lo llevaría la corriente.
+      if (!this.tierraFirme(nx + dx, ny + dy) || this.esCrecida[k]) {
         this.emitir('tope', { x: c.x, y: c.y });
         if (!this.avisoAncha || this.tiempo - this.avisoAncha > 5) { this.avisoAncha = this.tiempo; this.emitir('aviso', { texto: 'Ahí el agua es demasiado ancha: la corriente se llevaría el tronco.', clave: 'agua-ancha' }); }
         return false;
@@ -614,7 +626,8 @@ export class Aventura {
     const metas = this.metasDe(c);
     if (!metas) return true;
     const W = this.ancho, n = W * this.alto, k0 = this.i(c.tx, c.ty);
-    const firme = k => PISABLE[this.suelo[k]] || this.plataforma[k] >= 2;
+    // La acequia crecida cuenta como orilla: cuando baje, se podrá andar y empujar por ella.
+    const firme = k => PISABLE[this.suelo[k]] || this.plataforma[k] >= 2 || this.esCrecida[k] === 1;
     // Por dónde puede andar Solar (sin la caja): suelo firme sin cosas que no se quitan.
     const anda = new Uint8Array(n);
     for (let k = 0; k < n; k++) {
@@ -624,7 +637,7 @@ export class Aventura {
     const cabe = k => { const o = this.ocupante[k]; return !o || o === c || o.tipo === 'juncos' || o.tipo === 'vasija'; };
     const esMeta = (t, dx, dy) => {
       if (metas === 'agua') {
-        if (this.suelo[t] !== SUELO.agua || this.plataforma[t] !== 0) return false;
+        if (this.suelo[t] !== SUELO.agua || this.plataforma[t] !== 0 || this.esCrecida[t]) return false;
         const x = t % W + dx, y = Math.floor(t / W) + dy;
         return this.tierraFirme(x, y);
       }
@@ -1030,8 +1043,8 @@ export class Aventura {
           r.espada.golpeados.add(c.id);
           c.vivo = false;
           this.recalcular();
-          this.emitir(c.tipo === 'juncos' ? 'corte' : 'vasija', { x: c.x, y: c.y });
-          this.soltar(c.x, c.y, c.tipo === 'juncos' ? .25 : .85, c.contiene);
+          this.emitir(c.tipo === 'juncos' ? 'corte' : 'vasija', { x: c.x, y: c.y, presa: Boolean(c.presa) });
+          this.soltar(c.x, c.y, c.presa ? 0 : c.tipo === 'juncos' ? .25 : .85, c.contiene);
         }
       }
     }
@@ -1056,8 +1069,8 @@ export class Aventura {
       g.add(c.id);
       c.vivo = false;
       this.recalcular();
-      this.emitir(c.tipo === 'juncos' ? 'corte' : 'vasija', { x: c.x, y: c.y });
-      this.soltar(c.x, c.y, c.tipo === 'juncos' ? .25 : .85, c.contiene);
+      this.emitir(c.tipo === 'juncos' ? 'corte' : 'vasija', { x: c.x, y: c.y, presa: Boolean(c.presa) });
+      this.soltar(c.x, c.y, c.presa ? 0 : c.tipo === 'juncos' ? .25 : .85, c.contiene);
     }
   }
 
@@ -1155,7 +1168,7 @@ export class Aventura {
    * la orilla, o devolviéndole el barro con el escudo de Solar.
    */
   pez(e, r, d, dt) {
-    const agua = (x, y) => this.sueloEn(x, y) === SUELO.agua;
+    const agua = (x, y) => this.sueloEn(x, y) === SUELO.agua && !this.esCrecida[this.i(x, y)];
     if (e.estado === 'bajo') {
       e.nado = (e.nado ?? 0) - dt;
       if (e.nado <= 0 || !e.rumbo) {
@@ -1787,6 +1800,71 @@ export class Aventura {
     if (!(cantada && this.dentroDe(def.zona, this.ranas[this.activa])) && f.t < def.espera) return;
     f.hecho = true;
     this.emitir('final', { lineas: def.dialogo });
+  }
+
+  // ───────────────────────── la acequia crecida ─────────────────────────
+  /**
+   * La acequia crecida (casillas marcadas con `crecida` en la leyenda): agua hasta que se cortan los juncos de la
+   * presa. Cada casilla sabe hacia dónde se retira el agua (`dx`, `dy`: hacia la acequia de siempre) y cuándo le
+   * toca secarse (`d`: antes las que quedan más lejos). Ya baja si se cortó otra vez (`def.bandera`) o si ya se
+   * había llegado más allá (`def.ya`: partidas de antes de la crecida).
+   */
+  prepararCrecida(def, casillas = []) {
+    const W = this.ancho;
+    this.crecida = null; this.esCrecida = new Uint8Array(W * this.alto);
+    if (!def || !casillas.length) return;
+    for (const [x, y] of casillas) this.esCrecida[y * W + x] = 1;
+    const en = new Map(casillas.map(([x, y]) => [y * W + x, { x, y, n: Infinity, dx: 0, dy: -1, seco: 0 }]));
+    const cola = [];
+    for (const c of en.values()) for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) {
+      const x = c.x + dx, y = c.y + dy;
+      if (!this.dentro(x, y) || this.esCrecida[y * W + x] || this.suelo[y * W + x] !== SUELO.agua || c.n === 1) continue;
+      c.n = 1; c.dx = dx; c.dy = dy; cola.push(c);
+    }
+    while (cola.length) {
+      const c = cola.shift();
+      for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+        const v = en.get((c.y + dy) * W + c.x + dx);
+        if (!v || v.n <= c.n + 1) continue;
+        v.n = c.n + 1; v.dx = -dx; v.dy = -dy; cola.push(v);
+      }
+    }
+    const lejos = Math.max(...[...en.values()].map(c => (c.n < Infinity ? c.n : 0)));
+    const casillasC = [...en.values()].map(c => ({ ...c, d: lejos - Math.min(c.n, lejos) }));
+    const baja = this.banderas.has(def.bandera) || Boolean(def.ya && this.banderas.has(def.ya));
+    if (baja) for (const c of casillasC) { c.seco = 1; this.suelo[this.i(c.x, c.y)] = SUELO[def.suelo ?? 'arena']; }
+    this.crecida = { def, casillas: casillasC, estado: baja ? 'baja' : 'alta', t: 0, lejos };
+  }
+
+  /** Cuando ya no queda viva ninguna mata de la presa, el agua se va por la salida y la orilla vuelve a asomar. */
+  moverCrecida(dt) {
+    const C = this.crecida;
+    if (!C || C.estado === 'baja') return;
+    if (C.estado === 'alta') {
+      const presa = this.cosas.filter(c => c.presa);
+      if (!presa.length || presa.some(c => c.vivo)) return;
+      C.estado = 'bajando'; C.t = 0; C.desde = this.tiempo;
+      C.boca = [presa[0].x, presa[0].y];
+      this.emitir('presa', { x: presa[0].x, y: presa[0].y });
+      return;
+    }
+    C.t += dt;
+    const frente = (C.t - CRECIDA.espera) * CRECIDA.vel;
+    let todo = true;
+    for (const c of C.casillas) {
+      c.seco = clamp(frente - c.d, 0, 1);
+      if (c.seco < 1) { todo = false; continue; }
+      const k = this.i(c.x, c.y);
+      if (this.suelo[k] === SUELO.agua) { this.suelo[k] = SUELO[C.def.suelo ?? 'arena']; c.secoEn = this.tiempo; }
+    }
+    if (!todo) return;
+    C.estado = 'baja'; C.hasta = this.tiempo;
+    this.banderas.add(C.def.bandera);
+    // Lo que no podía llegar a nada con el agua alta, ahora quizá sí (el tronco de la orilla).
+    for (const c of this.cosas) if (c.casa) c.sinMeta = !this.llegaDesdeCasa(c);
+    const [x, y] = C.casillas.reduce(([a, b], c) => [a + c.x + .5, b + c.y + .5], [0, 0]).map(v => v / C.casillas.length);
+    this.emitir('crecida-baja', { x, y });
+    this.emitir('guardar', {});
   }
 
   /** Pasa a otro sitio sin puerta (tras la piedra cantora, de la sala de la rueda al patio del molino). */

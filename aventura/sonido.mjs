@@ -242,6 +242,16 @@ export class Sonido {
         this.ruido({ dur: .45, vol: .16, filtro: 'lowpass', f: 1600, f2: 400 });
         this.ruido({ dur: 4.6, vol: .12, filtro: 'lowpass', f: 450, f2: 1500, ataque: .7 });
         break;
+      case 'presa':
+        // Los juncos ceden y el agua se va de golpe; luego sigue corriendo un rato.
+        this.ruido({ dur: .25, vol: .16, filtro: 'highpass', f: 2200, q: .6 });
+        this.tono({ f: 140, f2: 70, dur: .35, vol: .16 });
+        this.ruido({ dur: .6, vol: .22, filtro: 'lowpass', f: 1800, f2: 500 });
+        this.ruido({ dur: 3.2, vol: .13, filtro: 'lowpass', f: 700, f2: 350, ataque: .3 });
+        break;
+      case 'crecida-baja':
+        for (let i = 0; i < 3; i++) this.tono({ f: 260 + R() * 200, f2: 600 + R() * 250, dur: .06, vol: .05, t: i * .11 });
+        break;
       case 'agua-llega':
         this.ruido({ dur: .7, vol: .24, filtro: 'lowpass', f: 1500, f2: 250 });
         this.tono({ f: 300, f2: 90, dur: .3, vol: .14 });

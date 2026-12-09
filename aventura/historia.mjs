@@ -120,6 +120,9 @@ export const BARKS = {
   sed: { quien: 'avispa', textos: ['¡No volveré a pasar ^sed^!'], porPelea: true, prioridad: 3 },
   asustada: { quien: 'lunar', textos: ['Solar… está *asustada*.'], porPelea: true, prioridad: 2 },
   tuya: { quien: 'solar', textos: ['Lunar. *Tuya.*'], porPelea: true, prioridad: 3 },
+  // La acequia crecida baja: Lunar la ve irse desde la pasarela; después le toca a Solar (el tronco).
+  'se-va': { quien: 'lunar', textos: ['¡Mira cómo se va!'], una: true, prioridad: 3 },
+  'me-toca': { quien: 'solar', textos: ['Ahora me toca a mí.'], una: true, prioridad: 2 },
   // Al volver a cantar la rueda, en el patio: lo contrario del principio («¿Lo oyes?» «No oigo nada.»).
   'la-oyes': { quien: 'lunar', textos: ['¿La oyes?'], una: true, prioridad: 2 },
   'la-oigo': { quien: 'solar', textos: ['La oigo.'], una: true, prioridad: 2 }

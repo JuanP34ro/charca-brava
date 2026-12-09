@@ -168,6 +168,8 @@ Bocadillos que salen sobre quien habla mientras se juega. Están en `BARKS` (`hi
 | Solar devuelve un aguijón | «¡Devuelto!» | Lunar |
 | Solar encuentra el escudo | «Te queda bien.» (una vez) | Lunar |
 | La Avispa se enfurece | «¡No volveré a pasar ^sed^!», y después «Solar… está *asustada*.» | La Avispa y Lunar |
+| Los juncos que tapan la acequia ceden | «¡Mira cómo se va!» (una vez) | Lunar |
+| La acequia acaba de bajar | «Ahora me toca a mí.» (una vez): el tronco ya sirve | Solar |
 | La rueda del molino da su tercera nota (en la vuelta al patio) | «¿La oyes?» y «La oigo.» (una vez): la vuelta de «¿Lo oyes?» «No oigo nada.» del principio | Lunar y Solar |
 
 Reglas:

@@ -119,7 +119,7 @@ Una página no sale nunca mientras alguien habla ni durante la pelea con el jefe
 
 | | Solar | Lunar |
 |---|---|---|
-| **Orilla** | Empuja el tronco a la acequia. | Salta por los nenúfares y pisa la losa que le tiende a Solar el puente del arroyo. |
+| **Orilla** | Empuja el tronco a la acequia cuando baja el agua. | Salta por los nenúfares y pisa la losa que le tiende a Solar el puente del arroyo. Salta a la pasarela y corta los juncos que tapan la acequia. |
 | **Puerta de las dos losas** | Pisa la losa pesada. | Pisa la losa ligera. |
 | **Caz** | Empuja el bloque a la losa. | Ve el bloque y se le ocurre la idea. |
 | **Estanque** | Detrás de la cerradura encuentra su escudo. | Salta al estanque y saca la llave. |
@@ -133,7 +133,8 @@ La Avispa mareada se queda quieta más tiempo y es cuando más daño recibe. Hac
 2. **La orilla.**
    - «¿Lo oyes?» … «No oigo nada.» … «Eso. Tres noches sin la rueda.»
    - La Abuela Carpa las imaginaba más altas. Lunar a ella, más pequeña. La Carpa dice que el molino lo levantaron cuatro familias y que para callarlo bastó una avispa. ¿Por qué no pidió ayuda antes? Silencio. «…Porque antes yo llegaba nadando hasta allí. *Sola.*»
-   - Lunar cruza la primera y desde allí ve a Solar pequeñita. Pisa la losa y le tiende el puente. Solar pasa por el tronco, más despacio, y llega igual.
+   - Lunar cruza la primera y desde allí ve a Solar pequeñita. Pisa la losa y le tiende el puente.
+   - La acequia, crecida: al otro lado, el molino con la rueda quieta. «Ayer esto era un charco. Hoy no lo salto ni yo.» «El agua no sube sola. Algo la aguanta.» Nadie dice más. Una mata de juncos tapa la salida y un hilo de agua se cuela entre ellos; el tronco de Solar no sirve, el agua es demasiado ancha. Lunar llega de un salto a la pasarela, corta la mata y el agua se va («¡Mira cómo se va!»). Asoma la orilla. «Ahora me toca a mí.» Solar pasa por el tronco, más despacio, y llega igual.
    - En la puerta del molino, un cartel arañado: «MÍO». Y más abajo, más pequeño: «mío».
 3. **Bajo el molino.**
    - «Huele a cera. Y a algo peor.» «¿A qué?» «A alguien que lleva mucho tiempo asustado.»

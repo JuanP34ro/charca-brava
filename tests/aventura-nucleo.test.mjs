@@ -125,7 +125,7 @@ test('orilla: Lunar cruza el arroyo por el nenúfar y Solar no puede seguirla', 
   assert.equal(av.pisable('solar', 5, 21), false, 'el nenúfar no aguanta a Solar');
 });
 
-test('orilla: la losa tiende el puente, Solar cruza, empuja el tronco a la acequia y llegan al molino', () => {
+test('orilla: la losa tiende el puente, Lunar corta la presa, Solar empuja el tronco a la acequia y llegan al molino', () => {
   const av = nueva();
   ir(av, 5.5, 23.5); saltar(av, 0, -1); saltar(av, 0, -1);
   const ev = ir(av, 12.5, 18.5);
@@ -137,15 +137,34 @@ test('orilla: la losa tiende el puente, Solar cruza, empuja el tronco a la acequ
   assert.ok(av.ranas.solar.y < 19.6, `Solar cruza por el puente y alcanza a Lunar (y=${av.ranas.solar.y.toFixed(2)})`);
 
   // Lunar no puede con el tronco: hay que cambiar a Solar.
-  ir(av, 10.5, 14.5);
+  ir(av, 10.5, 16.5);
   const flojo = empujar(av, 0, -1);
   assert.ok(flojo.some(e => e.tipo === 'aviso' && e.clave === 'peso'), 'Lunar no puede empujar el tronco');
-  assert.equal(av.ocupante[av.i(10, 13)]?.tipo, 'tronco');
-  ir(av, 12.5, 15.5);
+  assert.equal(av.ocupante[av.i(10, 15)]?.tipo, 'tronco');
+  // Con la acequia crecida, el tronco no cae: el agua es demasiado ancha.
+  ir(av, 12.5, 16.5);
   cambiar(av);
   assert.equal(av.activa, 'solar');
-  ir(av, 10.5, 14.6);
-  const fuerte = empujar(av, 0, -1, 1.2);
+  ir(av, 10.5, 16.6);
+  const ancha = empujar(av, 0, -1, 1.2);
+  assert.ok(ancha.some(e => e.tipo === 'aviso' && e.clave === 'agua-ancha'), 'el tronco no cae en la crecida');
+  assert.equal(av.ocupante[av.i(10, 15)]?.tipo, 'tronco');
+  // Lunar salta a la pasarela y corta los juncos de la presa: el agua baja.
+  ir(av, 12.5, 16.5);
+  cambiar(av);
+  ir(av, 14.5, 15.5);
+  saltar(av, 0, -1);
+  assert.deepEqual([Math.floor(activa(av).x), Math.floor(activa(av).y)], [14, 13], 'Lunar, en la pasarela');
+  mirar(av, 0, -1);
+  const corte = [...pulsar(av, 'espada'), ...paso(av, {}, 3.5)];
+  assert.ok(tipos(corte).includes('presa') && tipos(corte).includes('crecida-baja'), 'la presa cede y la acequia baja');
+  assert.ok(av.banderas.has('agua:acequia'));
+  ir(av, 13.5, 14.5);
+  cambiar(av);
+  assert.equal(av.activa, 'solar');
+  ir(av, 10.5, 16.6);
+  const fuerte = [];
+  for (let t = 0; t < 4 && av.plataforma[av.i(10, 12)] !== 3; t += DT) fuerte.push(...paso(av, { mx: 0, my: -1 }));
   assert.ok(tipos(fuerte).includes('tronco-agua'), 'Solar tira el tronco al agua');
   assert.equal(av.plataforma[av.i(10, 12)], 3, 'el tronco flota en la acequia');
   assert.ok(av.banderas.has('flota:orilla:10,12'), 'y se recuerda en el guardado');
@@ -408,13 +427,13 @@ test('guardado: lo resuelto se recuerda (tronco, puertas, luciérnagas) y el cof
   ir(av, luz.x, luz.y + .1, { tolera: .45 });
   paso(av, {}, .3);
   assert.equal(av.luces, 1);
-  av.banderas.add('flota:orilla:10,12'); av.banderas.add('fuera:orilla:10,13'); av.banderas.add('cofre:isla');
+  av.banderas.add('flota:orilla:10,12'); av.banderas.add('fuera:orilla:10,15'); av.banderas.add('cofre:isla'); av.banderas.add('agua:acequia');
   const g = JSON.parse(JSON.stringify(av.guardado()));
   const otra = nueva(g);
   assert.equal(otra.luces, 1);
   assert.equal(otra.objetos.find(o => o.x === luz.x && o.y === luz.y), undefined, 'la luciérnaga ya cogida no vuelve');
   assert.equal(otra.plataforma[otra.i(10, 12)], 3, 'el tronco sigue flotando');
-  assert.equal(otra.ocupante[otra.i(10, 13)], null, 'y ya no está en la orilla');
+  assert.equal(otra.ocupante[otra.i(10, 15)], null, 'y ya no está en la orilla');
   assert.equal(otra.cosas.find(c => c.tipo === 'cofre' && c.bandera === 'isla').abierto, true);
 });
 
@@ -787,10 +806,17 @@ test('atascos: un tronco no cae al agua ancha (no se pierde) y si queda encajado
   assert.ok(![...av.banderas].some(b => b.startsWith('fuera:orilla:14')), 'no se pierde para siempre');
   Object.assign(r, { x: 8.5, y: 16.5 });
   paso(av, {}, 1.6);
-  assert.deepEqual([tronco.tx, tronco.ty], [14, 15], 'encajado en la orilla del arroyo, vuelve a su sitio');
-  // En la acequia (estrecha) sí cae y hace de puente.
+  assert.deepEqual([tronco.tx, tronco.ty], [14, 16], 'encajado en la orilla del arroyo, vuelve a su sitio');
+  // En la acequia crecida tampoco cae (ni se da por perdido: cuando baje, servirá).
   const otro = av.cosas.find(c => c.tipo === 'tronco' && c.casa[0] === 10);
-  Object.assign(r, { x: 10.5, y: 14.6 });
+  Object.assign(r, { x: 10.5, y: 16.6 });
+  const crecida = paso(av, { mx: 0, my: -1 }, 1.2);
+  assert.equal(otro.ty, 15, 'la crecida es ancha: el tronco no cae');
+  assert.ok(crecida.some(e => e.tipo === 'tope'), 'se nota que no entra');
+  assert.equal(otro.sinMeta, false, 'y sigue vigilado');
+  // Cuando baja, en la acequia (estrecha) sí cae y hace de puente.
+  av.cosas.find(c => c.presa).vivo = false; av.recalcular();
+  paso(av, {}, 3.5);
   empujarHasta(av, 0, -1, () => av.plataforma[av.i(10, 12)] === 3);
   assert.ok(!av.cosas.includes(otro), 'el tronco de la acequia flota');
 });

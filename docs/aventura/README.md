@@ -56,7 +56,7 @@ Los personajes de la historia están pintados. La Abuela Carpa nada bajo el agua
 ## Capítulo I · El molino que no canta
 
 0. **Prólogo.** Cuatro láminas: la paz tras el Eclipse, las cuatro piedras cantoras, la del molino que se calla y la Corona, que brilla sola en la isla. Pasan tocando, o solas sin prisa. Se pueden saltar, y volver a ver desde la pausa. Después, el título: «Capítulo I · El molino que no canta».
-1. **La orilla.** En el arroyo, la Abuela Carpa se presenta: «una rana sola no arregla una charca». Lunar cruza la primera y, desde la otra orilla, pisa la losa que le tiende el puente a Solar: «Llegar la primera no vale si llego sola». Solar empuja el tronco de la acequia para abrir el paso, y Lunar salta por los nenúfares hasta el cofre de la isla (un corazón más).
+1. **La orilla.** En el arroyo, la Abuela Carpa se presenta: «una rana sola no arregla una charca». Lunar cruza la primera y, desde la otra orilla, pisa la losa que le tiende el puente a Solar: «Llegar la primera no vale si llego sola». Lunar salta por los nenúfares hasta el cofre de la isla (un corazón más). Después, la acequia está crecida y se ve el molino al otro lado. Nada lo explica: una mata de juncos tapa la salida y solo Lunar llega de un salto a la pasarela de al lado. Al cortarla, el agua se va y la orilla asoma; entonces Solar empuja su tronco a la acequia, que ya es estrecha, para abrir el paso.
 2. **Bajo el molino.** Es una mazmorra oscura donde solo dan luz las ranas y las antorchas.
    - La primera puerta se abre con dos losas a la vez: deja a una rana en cada losa. Solar quería abrirla ella sola. Al final dice: «Sola no podía. Gracias, Lunar».
    - Lunar cruza el estanque para coger la llave.
@@ -121,7 +121,7 @@ Sirven para que el juego haga lo que quien juega quería hacer, sin que se note.
 ### Piezas que se encajan
 
 - Si un bloque o un tronco se queda donde ya no puede llegar a nada útil, al rato vuelve a su sitio, con un aviso. «Nada útil» es: una losa que aún falta pisar, para el bloque; agua estrecha donde hacer de puente, para el tronco. Para saberlo, el juego busca todos los empujones posibles desde donde se quedó, como en un rompecabezas de cajas. La búsqueda es optimista: juncos, vasijas, bichos y la otra rana no cuentan como estorbo. Por eso solo la da por perdida cuando de verdad no hay manera.
-- Un tronco solo cae al agua donde hace de puente, es decir, si al otro lado hay tierra. En el arroyo ancho no cae: antes se perdía para siempre, porque eso se guarda en la partida.
+- Un tronco solo cae al agua donde hace de puente, es decir, si al otro lado hay tierra. En el arroyo ancho no cae: antes se perdía para siempre, porque eso se guarda en la partida. En la acequia crecida tampoco cae, pero no se da por perdido: la búsqueda cuenta la crecida como orilla, porque bajará.
 
 ## Ficheros
 
@@ -170,6 +170,7 @@ Sirven para que el juego haga lo que quien juega quería hacer, sin que se note.
 - Abrirlo: desde la raíz del repositorio, `python3 -m http.server 8000 --bind 127.0.0.1`, y luego http://127.0.0.1:8000/aventura/ (o http://127.0.0.1:8000/ y «PARTE 2»).
 - Pruebas: `node --test tests/*.mjs` (las del clásico y las de la aventura).
   - `tests/aventura-nucleo.test.mjs` juega el capítulo entero sin pantalla: puzles, combate, escudo, jefe y guardado. También prueba el remolino, la voltereta y los tres enemigos nuevos. Y prueba las ayudas de control: que lo pulsado a destiempo se hace luego (pero no lo muy antiguo), la puntería, que el tajo no se tuerce y el centrado al empujar. Por último, prueba que el bloque y los troncos encajados vuelven a su sitio y que ningún tronco se pierde en el agua ancha.
+  - `tests/aventura-crecida.test.mjs` prueba la acequia crecida: que ni Lunar la salta de una vez ni el tronco cae, que solo Lunar llega a la pasarela y que, al cortar los juncos, el agua baja de lejos a cerca y deja arena. También comprueba que se recuerda al volver (y en partidas de antes), y que lo que se dice allí no explica qué hacer.
   - `tests/aventura-registro.test.mjs` comprueba que el registro de pruebas se guarda y se resume bien, que ocupa poco y que ni él ni el juego tienen forma de enviar nada por la red.
   - `tests/aventura-pagina.test.mjs` comprueba que existen todos los dibujos y pistas que pide la página.
   - `tests/aventura-poses.test.mjs` juega combos y remolinos y comprueba que cada golpe cae en el dibujo del tajo, que los tajos se encadenan sin saltos y que el remolino da cuando la hoja pasa.

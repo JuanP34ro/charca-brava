@@ -250,6 +250,8 @@ test('carpa: habla al llegar al arroyo, y después da la pista de lo que falta',
   assert.match(pista(), /losa vieja/, 'primero: la losa del otro lado');
   assert.ok(av.banderas.has('hablar:carpa'), 'preguntarle cuenta: «pedir ayuda no es rendirse»');
   av.banderas.add('grupo:puente-arroyo');
+  assert.match(pista(), /juncos/, 'luego: los juncos que tapan la acequia');
+  av.banderas.add('agua:acequia');
   assert.match(pista(), /tronco/, 'luego: el tronco flota');
   av.banderas.add('disp:ver-molino');
   assert.match(pista(), /dos/, 'luego: las puertas del molino piden dos');

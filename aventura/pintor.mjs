@@ -299,7 +299,7 @@ export class Pintor {
     S = Math.floor(S);
     const suelo = lienzo(av.ancho * S, av.alto * S);
     const g = suelo.getContext('2d');
-    const rnd = azar(id.length * 977 + av.ancho * 31 + av.alto);
+    const semilla = id.length * 977 + av.ancho * 31 + av.alto, rnd = azar(semilla);
     // Los árboles rodeados de árboles se pintan en el suelo como bosque continuo; los demás, como dibujos sueltos.
     const W = av.ancho, enArbol = new Set(av.cosas.filter(c => c.tipo === 'arbol').map(c => c.ty * W + c.tx));
     const esArbol = (x, y) => !av.dentro(x, y) || enArbol.has(y * W + x);
@@ -318,6 +318,22 @@ export class Pintor {
     if (cauce) cauce.forEach((c, k) => { av.suelo[av.i(c.x, c.y)] = antes[k]; });
     let seco = cauce && cauce.some(c => c.lleno < 1) ? pintarLechoSeco(av, S) : null;
     if (seco && !av.molino) { g.drawImage(seco.lienzo, seco.x * S, seco.y * S); seco = null; }
+    // La acequia crecida, mientras no baje: aparte, cómo queda esa orilla sin el agua (para destaparla al bajar).
+    let crecida = null;
+    const C = av.crecida;
+    if (C && C.estado !== 'baja') {
+      let x0 = W, y0 = av.alto, x1 = 0, y1 = 0;
+      for (const c of C.casillas) { x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); x1 = Math.max(x1, c.x); y1 = Math.max(y1, c.y); }
+      x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); x1 = Math.min(W, x1 + 2); y1 = Math.min(av.alto, y1 + 2);
+      const lc = lienzo((x1 - x0) * S, (y1 - y0) * S), gc = lc.getContext('2d');
+      gc.translate(-x0 * S, -y0 * S);
+      const cambia = [...C.casillas.map(c => [c.x, c.y, SUELO[C.def.suelo ?? 'arena']]), ...(cauce ?? []).map(c => [c.x, c.y, SUELO.agua])];
+      const antes = cambia.map(([x, y]) => av.suelo[av.i(x, y)]);
+      for (const [x, y, v] of cambia) av.suelo[av.i(x, y)] = v;
+      pintarSuelo(gc, av, S, azar(semilla), { mazmorra, interiores });
+      cambia.forEach(([x, y], k) => { av.suelo[av.i(x, y)] = antes[k]; });
+      crecida = { lienzo: lc, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    }
     // Agua (para el brillo animado) y árboles sueltos (se dibujan con los personajes).
     const agua = [];
     for (let y = 0; y < av.alto; y++) for (let x = 0; x < av.ancho; x++) if (av.sueloEn(x, y) === SUELO.agua) agua.push([x, y]);
@@ -336,7 +352,7 @@ export class Pintor {
       }
     }
     const deco = decorar(av, azar(id.length * 131 + 7), mazmorra);
-    this.nivel = { id, S, suelo, agua, enAgua, seco, arboles, antorchas, deco, mazmorra, sucio: false, av };
+    this.nivel = { id, S, suelo, agua, enAgua, seco, crecida, arboles, antorchas, deco, mazmorra, sucio: false, av };
     this.patronAgua = null;
   }
 
@@ -358,6 +374,7 @@ export class Pintor {
     g.drawImage(N.suelo, sx, sy, vw * N.S, vh * N.S, 0, 0, this.ancho, this.alto);
     this.aguaViva(av, t, ox, oy);
     if (av.cauce?.length) this.caz(av, t);
+    if (av.crecida) this.crecida(av, t);
     // Lo que va pegado al suelo (losas, puentes, nenúfares, sombras de los que vuelan).
     const x0 = Math.floor(ox) - 2, x1 = Math.ceil(ox + vw) + 2, y0 = Math.floor(oy) - 2, y1 = Math.ceil(oy + vh) + 4;
     const vis = c => c.x >= x0 && c.x <= x1 && c.y >= y0 && c.y <= y1;
@@ -538,6 +555,156 @@ export class Pintor {
         if (q < 0 || q > 1) continue;
         g.strokeStyle = `rgba(230,248,255,${.65 * (1 - q) * (m.fuerza ?? .55)})`; g.lineWidth = Math.max(1, T * .035);
         g.beginPath(); g.ellipse(this.px(bx), this.py(by), T * (.45 + q * 1.15), T * (.12 + q * .3), 0, 0, TAU); g.stroke();
+      }
+    }
+  }
+
+  // ───────────────────────── la acequia crecida ─────────────────────────
+  /**
+   * Con el agua alta, solo se mueve una cosa allí: un hilo de agua que se cuela entre los juncos de la salida.
+   * Al cortarlos, el agua se escapa por el hueco y la orilla asoma desde lo más lejos hacia la acequia: encima, la
+   * orilla seca pintada aparte; en el borde del agua, espuma; detrás, arena mojada que se va secando.
+   */
+  crecida(av, t) {
+    const C = av.crecida, N = this.nivel, g = this.g, T = this.tile, W = av.ancho;
+    const es = (x, y) => av.dentro(x, y) && av.esCrecida[y * W + x] === 1;
+    const presa = av.cosas.find(c => c.presa);
+    if (presa && !N.salida) {
+      // Hacia dónde se va el agua por la presa: del lado contrario a la crecida.
+      let cx = 0, cy = 0;
+      for (const c of C.casillas) { cx += c.x + .5; cy += c.y + .5; }
+      cx /= C.casillas.length; cy /= C.casillas.length;
+      let mejor = null, lejos = -1;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const x = presa.tx + dx, y = presa.ty + dy;
+        if (av.sueloEn(x, y) !== SUELO.agua || es(x, y)) continue;
+        const d = Math.hypot(x + .5 - cx, y + .5 - cy);
+        if (d > lejos) { lejos = d; mejor = [dx, dy]; }
+      }
+      N.salida = mejor ?? [1, 0];
+    }
+    // Si se vuelve a cargar el nivel (al caer) con la acequia otra vez alta, su agua vuelve a brillar.
+    if (N.crecidaDe !== C.casillas) {
+      N.crecidaDe = C.casillas;
+      for (const c of C.casillas) { const k = c.y * W + c.x; if (c.seco < .55 && !N.enAgua.has(k)) { N.enAgua.add(k); N.agua.push([c.x, c.y]); } }
+    }
+    if (C.estado === 'alta') { if (presa?.vivo) this.hilo(presa, N.salida, t, .5); return; }
+    // Lo que ya no tiene agua deja de brillar como agua.
+    let quita = false;
+    for (const c of C.casillas) if (!c.fuera && c.seco >= .55) { c.fuera = true; quita = true; N.enAgua.delete(c.y * W + c.x); }
+    if (quita) N.agua = N.agua.filter(([x, y]) => N.enAgua.has(y * W + x));
+    // Cada casilla, en su sentido: desde atrás (lo más lejos de la acequia) hasta `a`; a los lados, hasta los vecinos.
+    const caja = (c, a0, a1, b0, b1) => {
+      const ux = c.dx, uy = c.dy;
+      if (uy) {
+        const [ya, yb] = uy < 0 ? [c.y + 1 - a1, c.y + 1 - a0] : [c.y + a0, c.y + a1];
+        const [xa, xb] = uy < 0 ? [c.x + b0, c.x + b1] : [c.x + 1 - b1, c.x + 1 - b0];
+        return [xa, ya, xb - xa, yb - ya];
+      }
+      const [xa, xb] = ux > 0 ? [c.x + a0, c.x + a1] : [c.x + 1 - a1, c.x + 1 - a0];
+      const [ya, yb] = ux > 0 ? [c.y + b0, c.y + b1] : [c.y + 1 - b1, c.y + 1 - b0];
+      return [xa, ya, xb - xa, yb - ya];
+    };
+    // Hasta dónde se destapa la orilla seca por fuera de la crecida: tapa la espuma de la orilla de antes.
+    const mas = (x, y) => (es(x, y) ? 0 : av.sueloEn(x, y) === SUELO.agua ? .14 : .3);
+    const L = N.crecida;
+    if (L) {
+      g.save(); g.beginPath();
+      let alguna = false;
+      for (const c of C.casillas) {
+        const s = c.seco;
+        if (s <= 0) continue;
+        alguna = true;
+        const lx = -c.dy, ly = c.dx;
+        const [x, y, w, h] = caja(c, -mas(c.x - c.dx, c.y - c.dy), s >= 1 ? 1 + mas(c.x + c.dx, c.y + c.dy) : s, -mas(c.x - lx, c.y - ly), 1 + mas(c.x + lx, c.y + ly));
+        g.rect(this.px(x), this.py(y), w * T, h * T);
+      }
+      if (alguna) { g.clip(); g.drawImage(L.lienzo, this.px(L.x), this.py(L.y), L.w * T, L.h * T); }
+      g.restore();
+    }
+    // Arena mojada: oscura donde el agua acaba de irse; se seca en unos segundos.
+    for (const c of C.casillas) {
+      const s = c.seco;
+      if (s <= 0) continue;
+      const k = s < 1 ? 1 : clamp(1 - (av.tiempo - (c.secoEn ?? -99)) / 7, 0, 1);
+      if (k <= 0) continue;
+      const [x, y, w, h] = caja(c, 0, Math.min(s, 1), 0, 1);
+      g.fillStyle = `rgba(22,15,8,${.34 * k})`;
+      g.fillRect(this.px(x), this.py(y), w * T, h * T);
+    }
+    // El borde del agua que se retira: espuma que tiembla.
+    g.lineCap = 'round';
+    for (const c of C.casillas) {
+      const s = c.seco;
+      if (s <= 0 || s >= 1) continue;
+      // La línea del borde (a lo ancho de la casilla), ondulando hacia delante y hacia atrás.
+      const [x, y, w, h] = caja(c, s, s, 0, 1), ux = c.dx, uy = c.dy;
+      g.beginPath();
+      for (let i = 0; i <= 4; i++) {
+        const q = i / 4, o = Math.sin(t * 8 + (x + w * q + y + h * q) * 3.1) * .04; // por posición: sin saltos entre casillas
+        const px = this.px(x + w * q + ux * o), py = this.py(y + h * q + uy * o);
+        if (i) g.lineTo(px, py); else g.moveTo(px, py);
+      }
+      g.strokeStyle = 'rgba(225,246,255,.3)'; g.lineWidth = T * .12; g.stroke();
+      g.strokeStyle = 'rgba(248,253,255,.8)'; g.lineWidth = Math.max(1.5, T * .045); g.stroke();
+    }
+    // El agua corre hacia la salida mientras baja (y un poco después).
+    const fuerza = C.estado === 'bajando' ? 1 : clamp(1 - (av.tiempo - (C.hasta ?? -99)) / 1.6, 0, 1);
+    if (fuerza <= 0 || !presa) return;
+    const [bx, by] = [presa.x, presa.y];
+    for (const c of C.casillas) {
+      if (c.seco >= .9) continue;
+      const vx = bx - (c.x + .5), vy = by - (c.y + .5), d = Math.hypot(vx, vy) || 1, ux = vx / d, uy = vy / d;
+      for (let i = 0; i < 2; i++) {
+        const q = (t * 1.6 + i * .5 + c.x * .37 + c.y * .21) % 1;
+        const sx = c.x + .5 + (i ? .2 : -.18) * -uy - ux * .4 + ux * q * .8, sy = c.y + .5 + (i ? .2 : -.18) * ux - uy * .4 + uy * q * .8;
+        g.strokeStyle = `rgba(210,242,252,${.4 * fuerza * Math.sin(q * Math.PI) * (1 - c.seco)})`; g.lineWidth = Math.max(1, T * .035);
+        g.beginPath(); g.moveTo(this.px(sx), this.py(sy)); g.lineTo(this.px(sx + ux * .22), this.py(sy + uy * .22)); g.stroke();
+      }
+    }
+    this.hilo(presa, N.salida, t, 1.6 * fuerza);
+  }
+
+  /** Lo que tapa la salida de la acequia, al pie de los juncos: ramas cruzadas, hojas y espuma del lado del agua alta. */
+  atasco(c, X, Y, t) {
+    const g = this.g, T = this.tile, [sx, sy] = this.nivel?.salida ?? [1, 0];
+    g.save();
+    g.lineCap = 'round';
+    const ramas = [[-.46, .2, .44, .34, '#3b2a18'], [-.38, .38, .4, .22, '#4e3820'], [-.3, .1, .3, .42, '#2e2114'], [-.44, .44, .1, .3, '#5a4226']];
+    for (const [x0, y0, x1, y1, col] of ramas) {
+      g.strokeStyle = 'rgba(8,12,10,.45)'; g.lineWidth = T * .075;
+      g.beginPath(); g.moveTo(X + x0 * T + 1, Y + y0 * T + 2); g.lineTo(X + x1 * T + 1, Y + y1 * T + 2); g.stroke();
+      g.strokeStyle = col; g.lineWidth = T * .055;
+      g.beginPath(); g.moveTo(X + x0 * T, Y + y0 * T); g.lineTo(X + x1 * T, Y + y1 * T); g.stroke();
+    }
+    g.fillStyle = 'rgba(95,120,52,.85)';
+    for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(X + (-.36 + i * .17) * T, Y + (.26 + (i % 2) * .12) * T, T * .07, T * .035, i * .9, 0, TAU); g.fill(); }
+    // Espuma que se arremolina contra la mata, del lado de la crecida.
+    for (let i = 0; i < 4; i++) {
+      const q = (t * .7 + i * .25) % 1, a = .5 * Math.sin(q * Math.PI);
+      g.strokeStyle = `rgba(235,250,255,${a})`; g.lineWidth = Math.max(1, T * .03);
+      const cx = X - sx * T * (.48 + q * .18) + (i - 1.5) * T * .16 * -sy, cy = Y + T * .3 - sy * T * (.48 + q * .18) + (i - 1.5) * T * .16 * sx;
+      g.beginPath(); g.ellipse(cx, cy, T * (.06 + q * .05), T * (.025 + q * .02), 0, 0, TAU); g.stroke();
+    }
+    g.restore();
+  }
+
+  /** Agua que pasa por la salida de la presa: rayas que se van y burbujas (más, cuanto más `fuerza`). */
+  hilo(presa, [sx, sy], t, fuerza) {
+    const g = this.g, T = this.tile, lx = -sy, ly = sx;
+    const n = Math.round(2 + fuerza * 3);
+    for (let i = 0; i < n; i++) {
+      const q = (t * (.9 + fuerza * .5) + i / n + Math.sin(i * 3.7) * .2) % 1;
+      const o = (i / Math.max(1, n - 1) - .5) * (.2 + fuerza * .25);
+      const x = presa.x + sx * (.25 + q * (.7 + fuerza * .4)) + lx * o, y = presa.y + sy * (.25 + q * (.7 + fuerza * .4)) + ly * o;
+      g.strokeStyle = `rgba(220,246,255,${Math.min(.85, .3 + fuerza * .25) * Math.sin(q * Math.PI)})`; g.lineWidth = Math.max(1, T * (.03 + fuerza * .01));
+      g.beginPath(); g.moveTo(this.px(x), this.py(y)); g.lineTo(this.px(x + sx * (.14 + fuerza * .06)), this.py(y + sy * (.14 + fuerza * .06))); g.stroke();
+    }
+    if (fuerza > .8) {
+      g.fillStyle = 'rgba(245,252,255,.75)';
+      for (let i = 0; i < 4; i++) {
+        const q = (t * 2.2 + i * .27) % 1, b = Math.abs(Math.sin(t * 6 + i * 1.9)) * T * .05;
+        g.beginPath(); g.arc(this.px(presa.x + sx * (.3 + q * .4) + lx * (i - 1.5) * .12), this.py(presa.y + sy * (.3 + q * .4) + ly * (i - 1.5) * .12) - b, T * (.022 + (i % 2) * .01), 0, TAU); g.fill();
       }
     }
   }
@@ -1199,9 +1366,14 @@ export class Pintor {
       case 'juncos':
         if (c.vivo) {
           const j = this.spr.juncos, w = j.width / this.dpr * .85, h = j.height / this.dpr * .85, b = Math.sin(t * 1.4 + c.tx * 1.3 + c.ty) * .04;
-          g.save(); g.translate(X, Y + T * .42); g.transform((c.tx + c.ty) % 2 ? -1 : 1, 0, b, 1, 0, 0); g.drawImage(j, -w / 2, -h * .96, w, h); g.restore();
+          // La presa de la acequia: una mata más espesa, con ramas y hojas atascadas, y el agua que se arremolina.
+          const matas = c.presa ? [[-.22, .92, 1], [.24, .84, -1], [.02, 1.06, 1]] : [[0, 1, (c.tx + c.ty) % 2 ? -1 : 1]];
+          if (c.presa) this.atasco(c, X, Y, t);
+          for (const [dx, k, f] of matas) {
+            g.save(); g.translate(X + dx * T, Y + T * .42); g.transform(f, 0, b * (1 + dx), 1, 0, 0); g.drawImage(j, -w * k / 2, -h * k * .96, w * k, h * k); g.restore();
+          }
         }
-        else g.drawImage(C.juncosCortados, X - T * .5, Y - T * .3, T, T * .7);
+        else if (!c.presa) g.drawImage(C.juncosCortados, X - T * .5, Y - T * .3, T, T * .7); // la presa se la lleva el agua
         break;
       case 'vasija': if (c.vivo) g.drawImage(C.vasija, X - T * .4, Y - T * .78, T * .8, T * 1.1); break;
       case 'cofre': {

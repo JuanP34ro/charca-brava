@@ -56,7 +56,7 @@ La historia, «La Canción de la Charca», está en `docs/aventura/HISTORIA.md`:
 - [x] Bustos en el diálogo: quien habla, grande e iluminado; quien escucha, enfrente y en penumbra. Cada línea tiene apuntada su cara (`retratos.mjs`).
 - [x] Los 20 bustos con expresiones (`docs/aventura/DIBUJOS-RETRATOS.md`): pintados y conectados.
 - [x] La vuelta al patio antes del epílogo (`HISTORIA.md`, «La vuelta al patio»): la rueda cruje y canta un poco desafinada, la madera tiembla en cada nota, el agua baja por el caz seco hasta la acequia y allí espera la Abuela Carpa. Sin dibujos nuevos: el caz, el agua y los arcos de la nota se pintan con código.
-- [ ] Más ritmo en el camino al molino: que el escenario enseñe qué hacer sin carteles (ver la rueda parada al otro lado del agua, una pasarela a la que solo llega Lunar, juncos que al cortarlos sueltan agua y abren paso a Solar).
+- [x] Más ritmo en el camino al molino: la acequia crecida (`HISTORIA.md`, «La orilla»). Desde la orilla se ve el molino con la rueda quieta al otro lado del agua (la cámara sube un poco para enseñarlo). Una mata de juncos tapa la salida y un hilo de agua se cuela entre ellos. Solo Lunar llega de un salto a la pasarela pegada a la mata; al cortarla, el agua se va y la orilla asoma. Entonces la acequia vuelve a ser estrecha y el tronco de Solar ya hace de puente. Nadie dice qué hacer, y no hay carteles ni dibujos nuevos: la mata espesa, el agua que baja y la orilla seca se pintan con código.
 - [ ] Probar en un iPhone de verdad las voces, los silencios y la música callada.
 
 ### 2. Un mundo que explorar

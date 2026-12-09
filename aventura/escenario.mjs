@@ -774,7 +774,8 @@ export function decorar(av, rnd, mazmorra) {
     if (['arbol', 'flores', 'seta', 'juncos', 'roca', 'vasija'].includes(c.tipo)) continue;
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2 + (c.w ?? 1) - 1; dx++) cerca.add((c.ty + dy) * W + c.tx + dx);
   }
-  const suelo = (x, y) => av.sueloEn(x, y);
+  // La acequia crecida se decora como la orilla que queda al bajar (sin juncos ni lotos que luego floten en la arena).
+  const suelo = (x, y) => (av.dentro(x, y) && av.esCrecida?.[y * W + x] ? SUELO.arena : av.sueloEn(x, y));
   const tierra = (x, y) => TIERRA.has(suelo(x, y));
   const arbol = (x, y) => av.cosas.some(c => c.tipo === 'arbol' && c.tx === x && c.ty === y);
   const libre = (x, y) => !av.cosas.some(c => c.tx === x && c.ty === y);

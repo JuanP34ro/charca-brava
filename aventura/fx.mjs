@@ -164,6 +164,14 @@ export class Efectos {
         this.luzBreve(e.x, e.y, 1.3, e.i === 0 ? .45 : .28, .5);
         break;
       case 'agua-corre': this.onda(e.x, e.y); this.echar(10, () => gota(e.x, e.y)); break;
+      // La presa de juncos cede: más hojas, el agua salta y se agita un poco todo.
+      case 'presa':
+        this.agitar(1.5);
+        this.onda(e.x, e.y); this.onda(e.x, e.y, .2);
+        this.echar(14, () => gota(e.x + .3, e.y));
+        this.echar(8, () => hoja(e.x + .2, e.y - .2, R() < .5 ? '#6c9a3c' : '#4d7a2e'));
+        break;
+      case 'crecida-baja': this.onda(e.x, e.y - 1.2, .1); break;
       case 'agua-llega':
         this.agitar(1);
         this.onda(e.x, e.y); this.onda(e.x, e.y, .25); this.onda(e.x, e.y, .5);

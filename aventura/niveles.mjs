@@ -37,12 +37,12 @@ const ORILLA = [
   'TT.f...Tw::T..o.....TT', //  9
   'TT.jj..Tw::T.....jj.TT', // 10
   'TT,,,,,,w::,,,,,,,,,,T', // 11
-  'T~~~~~~~~~~~~~~~p~~~~T', // 12  la acequia: Lunar la salta; Solar necesita un tronco
-  'TT,,,,,,,,L:,,,,,,,,,T', // 13
-  'TT..j...*.::...f..j.TT', // 14
-  'TT.m..h...::..L.....TT', // 15
-  'TT*...jj..::.....m..TT', // 16
-  'TT..fs....::...jj...TT', // 17
+  'T~~~~p~~~~~~~~J~~~~~~T', // 12  la acequia; J: juncos que le tapan la salida
+  'TTrrrrrrrrrrrrDooTTTTT', // 13  r: la acequia crecida, sobre la orilla; D: la pasarela
+  'TTrrrrrrrrrrrrro.TTTTT', // 14  (rocas y no árboles junto a la salida: que se vea el agua que se cuela)
+  'TT,,,,,,,,L:,,,,,f,,TT', // 15  el tronco de Solar, en la orilla
+  'TT.m..h...::..L..j..TT', // 16
+  'TT*.fs.jj.::.....m..TT', // 17
   'TT..o..*..::P.....h.TT', // 18  losa del puente
   'TT,,,,,,,,,,,,,,TTTTTT', // 19
   'T~~~~~~~~~==~~~~~~~~~T', // 20  el arroyo (tres de ancho)
@@ -72,6 +72,9 @@ const orilla = {
     '!': { suelo: 'hierba' },
     w: { suelo: 'arena', cauce: true },
     B: { suelo: 'arena', cauce: true, cosa: { tipo: 'puente', grupo: 'pasarela' } },
+    r: { suelo: 'agua', crecida: true },
+    D: { suelo: 'agua', crecida: true, cosa: { tipo: 'puente', grupo: 'pasarela' } },
+    J: { suelo: 'agua', cosa: { tipo: 'juncos', presa: true } },
     X: { suelo: 'hierba', cosa: { tipo: 'edificio', variante: 'molino', w: 5, h: 4, puerta: 2 } },
     P: { suelo: 'arena', cosa: { tipo: 'placa', grupo: 'puente-arroyo' } },
     '=': { suelo: 'agua', cosa: { tipo: 'puente', grupo: 'puente-arroyo' } },
@@ -81,6 +84,10 @@ const orilla = {
       { falta: 'grupo:puente-arroyo', lineas: [
         dice('carpa', 'Al otro lado hay una losa vieja. Quien llegue primero puede tender el puente.'),
         dice('solar', 'O sea, Lunar.', 'sonrisa')
+      ] },
+      { falta: 'agua:acequia', lineas: [
+        dice('carpa', 'Si nadie corta los juncos de la salida, el agua se queda. Como yo, tres noches.', 'ironica'),
+        dice('solar', 'Juncos. Eso es cosa de Lunar.', 'sonrisa')
       ] },
       { falta: 'disp:ver-molino', lineas: [
         dice('carpa', 'Un tronco empujado al agua flota. Para eso no hace falta saltar.'),
@@ -129,9 +136,10 @@ const orilla = {
       dice('solar', 'Tú saltas. Yo empujo. Mitad y mitad.', 'firme')
     ] },
     { x: 2, y: 23, w: 14, h: 1.2, bandera: 'ver-arroyo', aviso: 'Solar no sabe saltar. Lunar sí: pulsa SALTO mirando a un nenúfar.' },
-    { x: 1, y: 13, w: 20, h: 1.6, bandera: 'ver-acequia', dialogo: [
-      dice('lunar', 'Esta la salto con los ojos cerrados.', 'picara'),
-      dice('solar', 'Pues ciérralos. Yo voy por el tronco.', 'sonrisa')
+    // Desde la orilla se ve el patio y la rueda quieta al otro lado del agua: nadie dice qué hacer.
+    { x: 1, y: 15, w: 20, h: 1.4, bandera: 'ver-acequia', dialogo: [
+      dice('lunar', 'Ayer esto era un charco. Hoy no lo salto ni yo.', 'pensativa'),
+      dice('solar', 'El agua no sube sola. Algo la aguanta.')
     ] },
     { x: 2, y: 7, w: 18, h: 3, bandera: 'ver-molino', checkpoint: 'desde-molino', dialogo: [
       dice('solar', 'La rueda, quieta. Y la puerta, llena de cera.'),
@@ -144,6 +152,14 @@ const orilla = {
   // El caz: seco mientras la rueda calla. Cuando vuelve la piedra cantora, el agua baja desde la rueda (`desde`,
   // la casilla bajo la pala) hasta la acequia. `rueda`: el eje, para el volumen de su canción.
   cauce: { objeto: 'piedra-cantora', bandera: 'agua:molino', desde: [13, 5], rueda: [13.3, 4] },
+  // La acequia crecida delante del patio: una mata de juncos (J) le tapa la salida y el agua cubre la orilla (r).
+  // Solo Lunar llega de un salto a la pasarela (D), pegada a los juncos; al cortarlos el agua se va y la orilla
+  // queda en arena. Entonces la acequia vuelve a ser estrecha y el tronco de Solar ya hace de puente.
+  // `ya`: en partidas que ya pasaron de aquí (de antes de la crecida), la acequia está baja.
+  crecida: { bandera: 'agua:acequia', ya: 'disp:ver-molino', suelo: 'arena' },
+  // Al llegar a la acequia, la cámara sube para que se vea el molino al otro lado del agua (la rana sigue en
+  // pantalla). `mira`: hacia dónde; `peso`: cuánto; entra poco a poco desde abajo (`rampa` casillas).
+  miradores: [{ x: 1, y: 11.5, w: 20, h: 9, mira: [12.5, 5], peso: .38, rampa: 3 }],
   // La vuelta al patio tras la piedra cantora: se juega unos segundos, sin bichos, hasta llegar al agua de la
   // acequia. Allí espera la Abuela Carpa; después, el epílogo. La Avispa bebe del canal, como todas.
   final: {
