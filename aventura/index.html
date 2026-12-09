@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#10231a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Charca Brava · La Canción de la Charca</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="estilo.css?v=pro-15">
+</head>
+<body>
+<main id="juego" class="en-portada">
+  <canvas id="mundo" aria-hidden="true"></canvas>
+
+  <div id="hud">
+    <div id="vida" role="img" aria-label="Vida"></div>
+    <div id="bolsa">
+      <span id="luces" aria-label="Luciérnagas"><i class="ico-luz"></i><b>0</b></span>
+      <span id="llaves" aria-label="Llaves" hidden><i class="ico-llave"></i><b>0</b></span>
+      <span id="escudo-ico" aria-label="Escudo de Corteza" hidden><i class="ico-escudo"></i></span>
+    </div>
+    <button id="pausa" class="redondo" aria-label="Pausa"><span></span><span></span></button>
+  </div>
+  <div id="jefe-barra" hidden><span id="jefe-nombre">La Avispa del Molino</span><div class="barra"><i></i></div></div>
+  <div id="titulo-zona" aria-live="polite"></div>
+  <div id="aviso" role="status" aria-live="polite"></div>
+  <aside id="consejo" role="status" aria-live="polite"><small>Cuaderno de la charca · página nueva</small><q></q><cite></cite></aside>
+  <div id="frases" aria-live="polite"></div>
+
+  <div id="zona-palanca"><div id="palanca"><i></i></div></div>
+  <div id="botones">
+    <button id="b-cambiar" aria-label="Cambiar de rana"><img id="cambiar-cara" alt=""><span class="flechas">⇄</span></button>
+    <button id="b-habilidad" aria-label="Habilidad"><i class="ico"></i><small>Salto</small></button>
+    <button id="b-espada" aria-label="Espada"><i class="ico"></i><small>Espada</small></button>
+  </div>
+
+  <div id="franjas" aria-hidden="true"><i></i><i></i></div>
+  <section id="dialogo" hidden>
+    <div id="bustos" aria-hidden="true">
+      <figure class="busto izq"><div class="mueve"><img alt=""></div></figure>
+      <figure class="busto der"><div class="mueve"><img alt=""></div></figure>
+    </div>
+    <div class="caja">
+      <div class="quien"><img alt=""><span></span></div>
+      <canvas class="objeto" width="96" height="96" hidden></canvas>
+      <p class="texto" aria-hidden="true"></p>
+      <p class="lector" aria-live="polite"></p>
+      <div class="sigue">▼</div>
+    </div>
+  </section>
+
+  <canvas id="cine" hidden aria-hidden="true"></canvas>
+
+  <section id="prologo" hidden aria-live="polite">
+    <button id="p-saltar">Saltar</button>
+    <div class="rotulo">
+      <p class="texto"></p>
+      <p class="puntos" aria-hidden="true"></p>
+      <p class="pie">Toca para seguir</p>
+    </div>
+  </section>
+
+  <div id="titulo-capitulo" aria-live="polite"><small>CAPÍTULO I</small><b>El molino que no canta</b><i aria-hidden="true"></i></div>
+
+  <section id="portada" class="pantalla">
+    <div class="tarjeta">
+      <div class="ranas"><img src="a/solar.webp" alt="Solar"><img src="a/lunar.webp" alt="Lunar"></div>
+      <small class="micro">CHARCA BRAVA · PARTE 2</small>
+      <h1>La Canción<br>de la Charca</h1>
+      <p class="sub capitulo">Capítulo I · El molino que no canta</p>
+      <p id="cargando" class="sub">Cargando dibujos…</p>
+      <button id="b-jugar" class="grande" disabled>Jugar</button>
+      <button id="b-nueva" class="suave" hidden>Empezar de nuevo</button>
+      <p class="pie">Joystick a la izquierda · Espada, Salto/Escudo y Cambiar a la derecha<br>Teclado: WASD · J espada · K habilidad · L cambiar</p>
+      <a class="volver-parte1" href="../">← Parte 1 · La Rebelión del Zumbido</a>
+    </div>
+  </section>
+
+  <section id="menu" class="pantalla" hidden>
+    <div class="tarjeta">
+      <h2>Pausa</h2>
+      <p id="menu-resumen" class="sub"></p>
+      <button id="m-seguir" class="grande">Seguir</button>
+      <button id="m-sonido" class="suave">Sonido: sí</button>
+      <button id="m-entrada" class="suave">Volver a la última entrada</button>
+      <button id="m-cuaderno" class="suave">Cuaderno de la charca</button>
+      <button id="m-ayuda" class="suave">Cómo se juega</button>
+      <button id="m-prologo" class="suave">Ver el prólogo</button>
+      <button id="m-salir" class="suave">Salir a la portada</button>
+      <button id="m-registro" class="suave discreto">Registro de prueba</button>
+      <div id="ayuda" hidden>
+        <p><b>Lunar</b> es rápida y <b>salta</b> sobre el agua y los nenúfares.</p>
+        <p><b>Solar</b> es fuerte: <b>empuja</b> troncos y bloques y pesa en las losas grandes. Su botón hace una <b>voltereta</b> mientras anda (nada la toca al rodar) y, con el escudo y quieta, <b>se cubre</b> manteniéndolo.</p>
+        <p><b>Cambiar</b> pasa el mando a la otra. La que dejas se queda esperando: sirve para pisar losas.</p>
+        <p>La <b>espada</b> también lee carteles, abre cofres y habla con quien encuentres. Si la <b>mantienes</b> después de un tajo, la rana carga un <b>remolino</b>: suéltala cuando brille y gira dando a todo lo que la rodea.</p>
+        <p>Con <b>mando</b>: A espada, B habilidad, Y cambiar, Start pausa.</p>
+      </div>
+      <ul id="cuaderno" hidden></ul>
+      <div id="registro" hidden>
+        <p class="sub">Se guarda solo en este móvil y nunca se envía. Si quieres, cópialo o compártelo tú con quien hace el juego.</p>
+        <pre id="registro-texto"></pre>
+        <div class="fila">
+          <button id="r-copiar" class="suave">Copiar</button>
+          <button id="r-compartir" class="suave" hidden>Compartir</button>
+          <button id="r-borrar" class="suave">Borrar</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="derrota" class="pantalla" hidden>
+    <div class="tarjeta">
+      <h2>¡Croac!</h2>
+      <div id="derrota-charla"></div>
+      <p id="derrota-intento" class="sub"></p>
+      <button id="d-otra" class="grande">Otra vez</button>
+    </div>
+  </section>
+
+  <section id="fin" class="pantalla" hidden>
+    <div class="tarjeta">
+      <small class="micro">CAPÍTULO I COMPLETADO</small>
+      <h2>¡El molino vuelve a cantar!</h2>
+      <p class="sub">Lo habéis conseguido entre todas: Solar, Lunar, la Abuela Carpa, Pecas y Bruma.</p>
+      <ul id="fin-datos"></ul>
+      <ol id="fin-piedras" aria-label="Piedras cantoras: 1 de 4 despiertas">
+        <li class="viva"><img src="img/piedra-cantora.webp" alt=""><span>Molino</span></li>
+        <li class="siguiente"><img src="img/piedra-callada.webp" alt=""><span>Raíces</span></li>
+        <li><img src="img/piedra-callada.webp" alt=""><span>Cascada</span></li>
+        <li><img src="img/piedra-callada.webp" alt=""><span>Cueva</span></li>
+      </ol>
+      <p class="continuara">Continuará en el<b>Capítulo II · Raíces Huecas</b></p>
+      <button id="f-seguir" class="grande">Seguir explorando</button>
+      <button id="f-portada" class="suave">Portada</button>
+    </div>
+  </section>
+
+  <div id="fundido"></div>
+</main>
+<script type="module" src="juego.mjs?v=pro-15"></script>
+</body>
+</html>

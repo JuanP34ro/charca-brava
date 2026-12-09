@@ -1,0 +1,309 @@
+/* Charca Brava · Aventura — HUD, controles táctiles, diálogos y pantallas. */
+:root {
+  --oro: #ffd86a;
+  --tinta: #fff8e6;
+  --sombra: rgba(6, 14, 10, .55);
+  --madera: #3a2614;
+  --sa-t: env(safe-area-inset-top, 0px);
+  --sa-b: env(safe-area-inset-bottom, 0px);
+  --sa-l: env(safe-area-inset-left, 0px);
+  --sa-r: env(safe-area-inset-right, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: #0b1510; overflow: hidden; overscroll-behavior: none; }
+body { font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--tinta); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+
+#juego { position: relative; width: 100%; height: 100%; max-width: 540px; margin: 0 auto; overflow: hidden; background: #10231a; }
+@media (min-width: 541px) { #juego { box-shadow: 0 0 80px rgba(0, 0, 0, .6); } }
+#mundo { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+
+/* ───────── HUD ───────── */
+#hud { position: absolute; left: 0; right: 0; top: 0; padding: calc(var(--sa-t) + 8px) calc(var(--sa-r) + 10px) 0 calc(var(--sa-l) + 10px); display: flex; align-items: flex-start; gap: 10px; pointer-events: none; z-index: 5; }
+#vida { display: flex; flex-wrap: wrap; gap: 2px; max-width: 60%; }
+#vida svg { width: 24px; height: 22px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .6)); }
+#vida svg.late { animation: late .5s ease-in-out infinite alternate; }
+@keyframes late { to { transform: scale(1.15); } }
+#bolsa { display: flex; gap: 10px; margin-left: auto; padding: 4px 10px; border-radius: 14px; background: var(--sombra); font-weight: 800; font-size: 15px; align-items: center; }
+#bolsa span { display: inline-flex; align-items: center; gap: 5px; }
+#bolsa span.sube { animation: sube .35s ease-out; }
+@keyframes sube { 50% { transform: scale(1.35); } }
+.ico-luz { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle, #fffbe0 0 30%, #ffd86a 45%, rgba(255, 216, 106, 0) 72%); box-shadow: 0 0 8px #ffd86a; }
+.ico-llave, .ico-escudo { width: 16px; height: 16px; background: center / contain no-repeat; }
+.ico-llave { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='5' cy='5' r='3.2' fill='none' stroke='%23ffd24a' stroke-width='2'/%3E%3Cpath d='M7.2 7.2l6.3 6.3M11 11l1.8-1.8M12.8 12.8l1.5-1.5' stroke='%23ffd24a' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.ico-escudo { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1c3 0 5.6.6 5.6.6S14 9 8 15C2 9 2.4 1.6 2.4 1.6S5 1 8 1z' fill='%237a4c28' stroke='%23ffd24a' stroke-width='1.3'/%3E%3C/svg%3E"); }
+.redondo { pointer-events: auto; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--sombra); display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+#pausa span { width: 4px; height: 14px; border-radius: 2px; background: var(--tinta); }
+
+#jefe-barra { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--sa-t) + 56px); width: min(80%, 360px); z-index: 5; text-align: center; pointer-events: none; }
+#jefe-barra span { font-weight: 900; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 2px 3px #000; }
+#jefe-barra .barra { margin-top: 4px; height: 10px; border-radius: 6px; background: rgba(0, 0, 0, .55); border: 2px solid rgba(255, 216, 106, .7); overflow: hidden; }
+#jefe-barra i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff6a3c, #ffd86a); transition: width .25s; }
+
+#titulo-zona { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font-weight: 900; font-size: clamp(26px, 8vw, 40px); letter-spacing: .02em; text-shadow: 0 3px 0 rgba(0, 0, 0, .35), 0 0 24px rgba(0, 0, 0, .6); opacity: 0; pointer-events: none; z-index: 6; }
+#titulo-zona small { display: block; font-size: 13px; letter-spacing: .3em; opacity: .85; }
+#titulo-zona.ver { animation: zona 2.8s ease forwards; }
+@keyframes zona { 0% { opacity: 0; transform: translateY(10px); } 15%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+#aviso { position: absolute; left: 50%; top: calc(var(--sa-t) + 60px); transform: translate(-50%, -10px); width: min(92%, 440px); padding: 10px 14px; border-radius: 14px; background: rgba(20, 32, 26, .88); border: 1px solid rgba(255, 216, 106, .4); font-size: 15px; line-height: 1.35; text-align: center; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; z-index: 7; }
+#aviso.ver { opacity: 1; transform: translate(-50%, 0); }
+.jefe #aviso { top: calc(var(--sa-t) + 96px); }
+
+/* ───────── controles ───────── */
+#zona-palanca { position: absolute; left: 0; bottom: 0; width: 58%; height: 52%; z-index: 3; touch-action: none; }
+#palanca { position: absolute; left: var(--x, 90px); top: var(--y, 70%); width: calc(var(--r, 46px) * 2); height: calc(var(--r, 46px) * 2); margin: calc(var(--r, 46px) * -1) 0 0 calc(var(--r, 46px) * -1); border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .06), rgba(255, 255, 255, .16)); border: 2px solid rgba(255, 255, 255, .28); opacity: 0; transition: opacity .15s; pointer-events: none; }
+#palanca.visible { opacity: 1; }
+#palanca i { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23% 0 0 -23%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #d8e8d0); box-shadow: 0 3px 8px rgba(0, 0, 0, .4); transform: translate(var(--px, 0), var(--py, 0)); }
+.pista-palanca #zona-palanca::after { content: "Arrastra aquí para moverte"; position: absolute; left: 24px; bottom: calc(var(--sa-b) + 70px); font-size: 13px; font-weight: 700; opacity: .8; padding: 6px 10px; border-radius: 10px; background: var(--sombra); animation: respira 1.6s ease-in-out infinite alternate; }
+@keyframes respira { to { opacity: .4; } }
+
+#botones { position: absolute; right: calc(var(--sa-r) + 12px); bottom: calc(var(--sa-b) + 18px); width: 190px; height: 190px; z-index: 4; pointer-events: none; }
+#botones button { position: absolute; pointer-events: auto; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .55); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; font-weight: 900; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); transition: transform .06s; touch-action: none; }
+#botones button.pulsado { transform: scale(.9); filter: brightness(1.25); }
+/* Zona de toque algo mayor que el dibujo: el pulgar no siempre cae en el centro (sin pisarse entre botones). */
+#botones button { overflow: visible; }
+#botones button::before { content: ""; position: absolute; inset: -8px; border-radius: 50%; } /* 3 px de borde + 5 px */
+#botones small { font-size: 11px; letter-spacing: .03em; margin-top: 1px; }
+#b-espada { right: 0; bottom: 0; width: 86px; height: 86px; background: radial-gradient(circle at 35% 30%, #ff9a5a, #c4421e); box-shadow: 0 5px 0 #7a2410, 0 8px 18px rgba(0, 0, 0, .4); }
+#b-espada .ico { width: 34px; height: 34px; background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M26 3l3 3-14 14-3-3z' fill='%23eaf7ff' stroke='%23395' stroke-width='0'/%3E%3Cpath d='M9 16l7 7-2 2-7-7z' fill='%23ffd24a'/%3E%3Cpath d='M9 22l-5 5' stroke='%23704a24' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E"); }
+#b-espada.accion { background: radial-gradient(circle at 35% 30%, #7ad0ff, #1f78b4); box-shadow: 0 5px 0 #0f4a74, 0 8px 18px rgba(0, 0, 0, .4); }
+#b-espada.accion .ico { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 5c-6 0-11 5-11 11s5 11 11 11 11-5 11-11S22 5 16 5zm0 5a2 2 0 110 4 2 2 0 010-4zm3 13h-6v-2h2v-5h-2v-2h4v7h2z' fill='%23fff'/%3E%3C/svg%3E"); }
+#b-habilidad { right: 96px; bottom: 6px; width: 66px; height: 66px; background: radial-gradient(circle at 35% 30%, #8fe0ff, #2a8ac0); box-shadow: 0 4px 0 #15557a, 0 7px 14px rgba(0, 0, 0, .4); }
+#b-habilidad .ico { width: 28px; height: 28px; background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 24c3-12 17-16 22-6' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round'/%3E%3Cpath d='M27 18l-1-7-6 4z' fill='%23fff'/%3E%3C/svg%3E"); }
+#b-habilidad.solar { background: radial-gradient(circle at 35% 30%, #ffd27a, #c08020); box-shadow: 0 4px 0 #7a4c10, 0 7px 14px rgba(0, 0, 0, .4); }
+#b-habilidad.solar .ico { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3c6 0 11 1.4 11 1.4S28 18 16 29C4 18 5 4.4 5 4.4S10 3 16 3z' fill='%237a4c28' stroke='%23fff' stroke-width='2.4'/%3E%3C/svg%3E"); }
+#b-habilidad.bloqueado { filter: grayscale(.85) brightness(.7); }
+#b-cambiar { right: 14px; bottom: 100px; width: 58px; height: 58px; background: radial-gradient(circle at 35% 30%, #c6f0a0, #4f8a2e); box-shadow: 0 4px 0 #2a5016, 0 7px 14px rgba(0, 0, 0, .4); overflow: visible; }
+#b-cambiar img { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; object-position: 50% 8%; }
+#b-cambiar .flechas { position: absolute; right: -6px; bottom: -6px; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: #2a5016; font-size: 15px; line-height: 24px; text-shadow: none; }
+#b-cambiar.aviso { animation: llama .6s ease-in-out 4 alternate; }
+@keyframes llama { to { transform: scale(1.15); box-shadow: 0 0 0 6px rgba(255, 216, 106, .5), 0 4px 0 #2a5016; } }
+
+.sin-controles #botones, .sin-controles #zona-palanca, .en-portada #hud, .en-portada #botones, .en-portada #zona-palanca,
+.en-prologo #hud, .en-prologo #botones, .en-prologo #zona-palanca, .en-prologo #aviso, .en-prologo #titulo-zona, .en-prologo #consejo { visibility: hidden; }
+/* Cinemáticas: la lámina pintada a pantalla completa (cine.mjs), el rótulo abajo. */
+#cine { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 10; }
+#cine[hidden] { display: none; }
+.con-cine #portada { background: linear-gradient(180deg, rgba(4, 10, 8, .2), rgba(4, 10, 8, .5) 45%, rgba(4, 10, 8, .82)); }
+#prologo { position: absolute; inset: 0; z-index: 11; display: flex; flex-direction: column; justify-content: flex-end; cursor: pointer;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .35), transparent 18%, transparent 50%, rgba(2, 6, 4, .78) 78%); }
+#prologo[hidden] { display: none; }
+#prologo .rotulo { padding: 0 26px calc(var(--sa-b) + 30px); max-width: 560px; margin: 0 auto; text-align: center; }
+#p-saltar { position: absolute; top: calc(var(--sa-t) + 12px); right: 14px; border: 1px solid rgba(255, 255, 255, .3); background: rgba(0, 0, 0, .3); color: #fff; font-size: 14px; font-weight: 600; line-height: 1; padding: 9px 16px; border-radius: 99px; opacity: .8; }
+
+/* ───────── diálogos ───────── */
+#dialogo { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 calc(var(--sa-r) + 10px) calc(var(--sa-b) + 14px) calc(var(--sa-l) + 10px); z-index: 8; }
+#dialogo .caja { position: relative; min-height: 118px; padding: 26px 16px 16px; border-radius: 18px; background: linear-gradient(180deg, rgba(38, 30, 18, .96), rgba(26, 20, 12, .96)); border: 2px solid rgba(255, 216, 106, .55); box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+#dialogo .quien { position: absolute; left: 14px; top: -16px; display: flex; align-items: center; gap: 6px; padding: 3px 12px 3px 4px; border-radius: 16px; background: #5a3a1c; border: 2px solid var(--oro); font-weight: 900; font-size: 14px; }
+#dialogo .quien img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; object-position: 50% 8%; background: #2a1a0c; }
+#dialogo .quien img[src=""] { display: none; }
+#dialogo .texto { margin: 0; font-size: 18px; line-height: 1.4; min-height: 2.8em; }
+#dialogo .objeto { float: left; width: 64px; height: 64px; margin: -6px 10px 0 -4px; }
+#dialogo .sigue { position: absolute; right: 14px; bottom: 6px; color: var(--oro); font-size: 12px; animation: respira .6s ease-in-out infinite alternate; }
+#dialogo.escribiendo .sigue { visibility: hidden; }
+#dialogo.q-solar .quien { background: #7a4a10; }
+#dialogo.q-lunar .quien { background: #1f4f7a; border-color: #9fe3ff; }
+#dialogo.q-avispa .quien { background: #6a5410; border-color: #ffcf3a; }
+#dialogo.q-renacuajo .quien, #dialogo.q-pecas .quien, #dialogo.q-bruma .quien { background: #2a4a3a; border-color: #bfe9c9; }
+#dialogo.q-carpa .quien { background: #7a4520; border-color: #ffbf7a; }
+
+/* ── Conversación de cine: franjas, viñeta, retrato que entra y letras con voz (dialogo.mjs) ── */
+#franjas { position: absolute; inset: 0; pointer-events: none; z-index: 7; }
+#franjas::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 80% 62% at 50% 40%, transparent 50%, rgba(0, 0, 0, .6)); opacity: 0; transition: opacity .6s; }
+#franjas i { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--sa-t) + 8vh); background: #050403; transform: translateY(-101%); transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+#franjas i + i { top: auto; bottom: 0; height: calc(var(--sa-b) + 8vh); transform: translateY(101%); }
+.charla #franjas i { transform: none; }
+.charla #franjas::before { opacity: 1; }
+#hud, #jefe-barra { transition: opacity .35s; }
+/* La cámara se acerca un poco a quien habla (sin rehacer el mundo: el lienzo se escala). */
+#mundo { transform-origin: 50% 42%; transition: transform .7s cubic-bezier(.2, .8, .2, 1); }
+.charla #mundo { transform: scale(1.12); }
+.charla #hud, .charla #jefe-barra, .charla #aviso { opacity: 0; }
+#dialogo .caja { transition: opacity .3s, transform .3s; }
+#dialogo.callado .caja { opacity: 0; transform: translateY(12px); }
+#dialogo .quien { top: -20px; color: var(--oro); }
+#dialogo .quien img { width: 46px; height: 46px; margin: -13px 2px -13px -8px; border: 2px solid; border-color: inherit; box-shadow: 0 3px 10px rgba(0, 0, 0, .5); }
+#dialogo .quien.entra { animation: entra-quien .34s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes entra-quien { from { opacity: 0; transform: translateX(-16px) scale(.85); } }
+#dialogo .lector { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Bustos: se apoyan en el borde de la caja (suben desde detrás). Quien habla, iluminado y delante; quien escucha,
+   enfrente y en penumbra. Los dibujos son cuadrados y se cortan abajo, así que solo se esconden unos píxeles. */
+#bustos { position: absolute; left: calc(var(--sa-l) + 2px); right: calc(var(--sa-r) + 2px); bottom: calc(100% - 10px); height: 0; pointer-events: none; }
+#dialogo .caja { z-index: 3; }
+#bustos.fuera .busto { opacity: 0; transform: translateY(26px); }
+.busto { position: absolute; bottom: 0; width: min(58vw, 34vh, 290px); aspect-ratio: 1; margin: 0; opacity: 0; transform: translateY(30px); z-index: 2;
+  transition: opacity .3s, transform .4s cubic-bezier(.2, .9, .25, 1), filter .3s; }
+.busto.izq { left: 0; transform-origin: 30% 100%; }
+.busto.der { right: 0; transform-origin: 70% 100%; }
+.busto .mueve { width: 100%; height: 100%; }
+.busto img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
+.busto.voltea img { transform: scaleX(-1); }
+/* En los silencios la caja se va: el corte de abajo de los bustos se funde en vez de quedar recto en el aire. */
+#dialogo.callado .busto img { -webkit-mask-image: linear-gradient(to top, transparent, #000 22%); mask-image: linear-gradient(to top, transparent, #000 22%); }
+/* Mientras no hay busto dibujado, la figura entera, más pequeña y algo más baja. */
+.busto.figura { bottom: -36px; }
+.busto.figura img { height: 78%; margin-top: 22%; }
+.busto.ver { opacity: 1; transform: none; }
+.busto.ver.oye { filter: brightness(.48) saturate(.65); transform: translateY(10px) scale(.92); z-index: 1; }
+.busto.salta .mueve { animation: busto-salta .32s cubic-bezier(.3, 1.6, .5, 1); }
+.busto.tiembla .mueve { animation: busto-tiembla .5s linear; }
+@keyframes busto-salta { 35% { transform: translateY(-9px) scale(1.02, .98); } }
+@keyframes busto-tiembla { 10%, 50%, 90% { transform: translateX(-4px) rotate(-1deg); } 30%, 70% { transform: translateX(4px) rotate(1deg); } }
+/* Con bustos, el nombre va del lado de quien habla y sobra la carita redonda. */
+#dialogo.con-busto .quien img { display: none; }
+#dialogo.con-busto .quien { padding-left: 12px; }
+#dialogo.habla-der .quien { left: auto; right: 14px; }
+.pal { display: inline-block; white-space: nowrap; }
+.g { display: inline-block; opacity: 0; transform: translateY(.22em); transition: opacity .12s ease-out, transform .18s ease-out; }
+.g.v { opacity: 1; transform: none; }
+.g.enf { color: var(--oro); font-weight: 800; }
+.g.v.enf { animation: golpe-enf .3s ease-out; }
+.g.bajito { font-size: .86em; font-style: italic; letter-spacing: .015em; }
+.g.v.bajito { opacity: .62; }
+.g.v.onda { animation: onda 1.8s ease-in-out infinite; animation-delay: calc(var(--i) * -95ms); }
+.g.v.temblor { animation: temblor .13s steps(2, end) infinite; animation-delay: calc(var(--i) * -29ms); }
+@keyframes onda { 50% { transform: translateY(-.2em); } }
+@keyframes temblor { 0% { transform: translate(.05em, -.04em) rotate(-2deg); } 50% { transform: translate(-.06em, .05em) rotate(2deg); } 100% { transform: translate(.04em, .03em); } }
+@keyframes golpe-enf { from { transform: scale(1.4); } }
+
+/* ── Lo que se dice jugando: bocadillos encima de quien habla ── */
+#frases { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 6; }
+.frase { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.globo { position: absolute; left: 0; bottom: 12px; width: max-content; max-width: min(62vw, 250px); translate: -50% 0; transform-origin: 50% 100%; scale: .6; opacity: 0;
+  padding: 6px 12px 7px; border-radius: 14px; background: rgba(20, 16, 10, .92); border: 2px solid rgba(255, 216, 106, .7); color: #fff6dc;
+  font-size: 15px; font-weight: 800; line-height: 1.25; text-align: center; box-shadow: 0 6px 16px rgba(0, 0, 0, .45);
+  transition: opacity .2s, scale .3s cubic-bezier(.2, 1.6, .4, 1); }
+.globo::after { content: ''; position: absolute; left: 50%; bottom: -9px; margin-left: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: inherit; }
+.frase.ver .globo { opacity: 1; scale: 1; }
+.frase.abajo .globo { bottom: auto; top: 12px; transform-origin: 50% 0; }
+.frase.abajo .globo::after { bottom: auto; top: -9px; border: 8px solid transparent; border-top: 0; border-bottom-color: inherit; }
+.globo b { display: block; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--oro); }
+.frase.q-solar .globo { border-color: #ffb54a; }
+.frase.q-lunar .globo { border-color: #9fe3ff; }
+.frase.q-avispa .globo { border-color: #ffcf3a; background: rgba(46, 30, 6, .94); }
+.frase.q-bruma .globo, .frase.q-pecas .globo { border-color: #bfe9c9; }
+
+/* ───────── historia: consejo nuevo, prólogo, cuaderno y lo que se aprende al caer ───────── */
+#consejo { position: absolute; left: 50%; top: calc(var(--sa-t) + 132px); width: min(88%, 380px); transform: translate(-50%, -12px) rotate(-1deg); padding: 10px 16px 10px; border-radius: 6px 14px 14px 6px; background: linear-gradient(180deg, #f6ead0, #e9d6ad); color: #3a2a14; border-left: 6px solid #b0743a; box-shadow: 0 8px 22px rgba(0, 0, 0, .45); opacity: 0; transition: opacity .35s, transform .35s; pointer-events: none; z-index: 7; }
+#consejo.ver { opacity: 1; transform: translate(-50%, 0) rotate(-1deg); }
+#consejo small { display: block; font-size: 10px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; color: #8a5a2a; }
+#consejo q, #cuaderno q { display: block; margin: 4px 0 2px; font: italic 600 16px/1.35 Georgia, 'Times New Roman', serif; quotes: "«" "»"; }
+#consejo cite, #cuaderno cite { display: block; text-align: right; font-style: normal; font-size: 12px; font-weight: 800; }
+#consejo cite::before, #cuaderno cite::before { content: "— "; }
+#consejo.q-lunar { border-left-color: #3a7ab0; } #consejo.q-carpa { border-left-color: #d0782a; }
+#consejo.q-pecas { border-left-color: #8fb03a; } #consejo.q-bruma { border-left-color: #8ea4c8; }
+.jefe #consejo { top: calc(var(--sa-t) + 170px); }
+
+#prologo .texto { margin: 0; min-height: 7.5em; display: flex; align-items: flex-end; justify-content: center; font: italic 500 clamp(18px, 5.2vw, 22px)/1.45 Georgia, 'Times New Roman', serif; text-shadow: 0 2px 10px rgba(0, 0, 0, .8); opacity: 0; }
+#prologo .texto.ver { animation: rotulo 1.2s .5s ease forwards; }
+#prologo .pie { opacity: 0; animation: rotulo 1s 4s ease forwards; }
+/* Título del capítulo, sobre el mundo, la primera vez. */
+#titulo-capitulo { position: absolute; left: 0; right: 0; top: 34%; z-index: 7; text-align: center; pointer-events: none; opacity: 0; color: #fff6dc; text-shadow: 0 2px 14px rgba(0, 0, 0, .85), 0 0 40px rgba(0, 0, 0, .5); }
+#titulo-capitulo small { display: block; font-size: 13px; font-weight: 800; line-height: 1; letter-spacing: .42em; color: var(--oro); margin-bottom: 12px; }
+#titulo-capitulo b { display: block; font: italic 500 clamp(30px, 9vw, 46px)/1.1 Georgia, 'Times New Roman', serif; }
+#titulo-capitulo i { display: block; width: 180px; height: 2px; margin: 16px auto 0; background: linear-gradient(90deg, transparent, var(--oro), transparent); }
+#titulo-capitulo.ver { animation: capitulo 4.2s ease forwards; }
+@keyframes capitulo { 0% { opacity: 0; transform: scale(.96); letter-spacing: .02em; } 22%, 72% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
+.en-titulo #hud, .en-titulo #botones, .en-titulo #zona-palanca { opacity: 0; }
+.continuara { margin: 4px 0 2px; font: italic 500 15px/1.4 Georgia, 'Times New Roman', serif; opacity: .95; }
+.continuara b { display: block; font-size: 18px; font-weight: 800; line-height: 1.3; font-style: normal; font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif; color: var(--oro); letter-spacing: .02em; }
+#portada .capitulo { font: italic 500 17px/1.3 Georgia, 'Times New Roman', serif; }
+/* Vuelta a la Parte 1 (el juego de defensa, en la carpeta de arriba). */
+.volver-parte1 { color: #fff; opacity: .78; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; padding: 10px 12px; }
+@keyframes rotulo { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+#prologo .puntos { margin: 0; letter-spacing: .3em; color: var(--oro); font-size: 12px; }
+#prologo .suave { width: auto; padding: 8px 22px; }
+
+#menu.leyendo .suave:not(#m-cuaderno), #menu.leyendo #m-seguir, #menu.leyendo #menu-resumen { display: none; }
+/* Registro de pruebas: ocupa el menú entero mientras se lee; el texto se puede seleccionar. */
+#menu .discreto { opacity: .7; font-size: 13px; padding: 8px 16px; }
+#menu.viendo-registro .tarjeta > .suave:not(#m-registro), #menu.viendo-registro #m-seguir, #menu.viendo-registro #menu-resumen { display: none; }
+#registro { width: 100%; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+#registro[hidden] { display: none; }
+#registro .sub { margin: 0; font-size: 13px; line-height: 1.4; opacity: .85; text-align: center; }
+#registro pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; background: rgba(0, 0, 0, .35); padding: 10px 12px; border-radius: 12px; -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+#registro .fila { display: flex; gap: 8px; }
+#registro .fila .suave { flex: 1; width: auto; padding: 10px 8px; }
+#cuaderno { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+#cuaderno li { padding: 8px 12px; border-radius: 6px 12px 12px 6px; background: linear-gradient(180deg, #f6ead0, #e9d6ad); color: #3a2a14; border-left: 5px solid #b0743a; }
+#cuaderno li.q-lunar { border-left-color: #3a7ab0; } #cuaderno li.q-carpa { border-left-color: #d0782a; }
+#cuaderno li.q-pecas { border-left-color: #8fb03a; } #cuaderno li.q-bruma { border-left-color: #8ea4c8; }
+#cuaderno li q { font-size: 15px; }
+#cuaderno li.falta { background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .55); border-left-color: rgba(255, 255, 255, .2); letter-spacing: .2em; }
+#cuaderno li.falta small { display: block; letter-spacing: 0; font-size: 12px; }
+
+#derrota-charla { width: 100%; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+#derrota-charla p { margin: 0; padding: 9px 12px; border-radius: 14px; background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .12); line-height: 1.4; font-size: 15px; }
+#derrota-charla b { display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+#derrota-charla .q-solar b { color: #ffc35a; } #derrota-charla .q-lunar b { color: #9fe3ff; }
+#derrota-intento { font-size: 13px; font-weight: 800; color: var(--oro); }
+
+/* ───────── pantallas ───────── */
+.pantalla { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: flex-start; overflow-y: auto; padding: calc(var(--sa-t) + 20px) 20px calc(var(--sa-b) + 20px); z-index: 10; background: radial-gradient(ellipse at 50% 30%, rgba(40, 70, 46, .75), rgba(6, 12, 9, .92)); }
+.pantalla[hidden] { display: none; }
+#portada { background: radial-gradient(ellipse at 50% 18%, #ffd9a0 0, #e8925a 22%, #4d6b3e 48%, #18301f 75%, #0b1510 100%); }
+.tarjeta { width: min(100%, 400px); margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.tarjeta h1 { margin: 0; font-size: clamp(38px, 12vw, 56px); line-height: .95; font-weight: 900; letter-spacing: -.01em; text-shadow: 0 4px 0 rgba(60, 30, 10, .45), 0 0 30px rgba(0, 0, 0, .35); }
+.tarjeta h2 { margin: 0; font-size: 30px; font-weight: 900; }
+.micro { letter-spacing: .28em; font-weight: 800; font-size: 11px; opacity: .85; }
+.sub { margin: 0; opacity: .9; line-height: 1.4; }
+.pie { margin: 6px 0 0; font-size: 12px; opacity: .7; line-height: 1.5; }
+.ranas { display: flex; justify-content: center; align-items: flex-end; margin-bottom: -4px; }
+.ranas img { height: clamp(110px, 32vw, 170px); filter: drop-shadow(0 10px 12px rgba(0, 0, 0, .35)); animation: flota 3s ease-in-out infinite alternate; }
+.ranas img + img { margin-left: -18px; animation-delay: -1.5s; transform: scaleX(-1); animation-name: flota2; }
+@keyframes flota { to { transform: translateY(-6px); } }
+@keyframes flota2 { from { transform: scaleX(-1); } to { transform: scaleX(-1) translateY(-6px); } }
+.grande, .suave { width: min(100%, 280px); border-radius: 999px; border: 0; padding: 14px 20px; font-weight: 900; font-size: 18px; }
+.grande { background: linear-gradient(180deg, #ffe18a, #f0a93a); color: #3a2208; box-shadow: 0 5px 0 #a0621a, 0 10px 24px rgba(0, 0, 0, .35); }
+.grande:disabled { opacity: .55; }
+.suave { background: rgba(255, 255, 255, .12); font-size: 15px; padding: 11px 18px; border: 1px solid rgba(255, 255, 255, .2); }
+#ayuda { text-align: left; font-size: 14px; line-height: 1.45; background: rgba(0, 0, 0, .3); padding: 4px 14px; border-radius: 14px; }
+/* El resumen: el cuaderno a lo ancho y cuatro datos en una fila (dos y dos en pantallas estrechas). */
+#fin-datos { list-style: none; padding: 0; margin: 4px 0; width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; font-size: 11.5px; }
+#fin-datos li { padding: 6px 4px; border-radius: 12px; background: rgba(255, 255, 255, .07); line-height: 1.2; }
+#fin-datos li b { display: block; font-size: 16px; font-weight: 900; color: var(--oro); }
+#fin-datos li.ancho { font-size: 13px; }
+@media (max-width: 340px) { #fin-datos { grid-template-columns: 1fr 1fr; } }
+#fin-datos li.ancho { grid-column: 1 / -1; }
+/* Las cuatro piedras cantoras: la del molino ya canta; la siguiente, la de las raíces, espera. */
+#fin-piedras { list-style: none; display: flex; justify-content: center; gap: 8px; margin: 6px 0 0; padding: 0; }
+#fin-piedras li { display: flex; flex-direction: column; align-items: center; width: 60px; font-size: 11px; font-weight: 800; letter-spacing: .02em; opacity: .5; }
+#fin-piedras img { width: 36px; height: 36px; }
+#fin-piedras li.viva { opacity: 1; color: #9ff5e4; }
+#fin-piedras li.viva img { border-radius: 50%; background: radial-gradient(circle, rgba(120, 255, 225, .4), transparent 68%); animation: piedra-canta 1.4s ease-in-out infinite alternate; }
+#fin-piedras li.siguiente { opacity: .8; }
+#fin-piedras li.siguiente span::after { content: ' ›'; color: var(--oro); }
+@keyframes piedra-canta { to { transform: scale(1.1); } }
+/* Pantalla final: las dos ranas arriba, en la lámina; el resumen en un panel abajo. */
+.con-cine #fin { background: linear-gradient(180deg, transparent 30%, rgba(4, 10, 8, .55)); }
+#fin .tarjeta { margin: auto auto 0; padding: 16px 14px; border-radius: 22px; background: rgba(6, 13, 10, .78); border: 1px solid rgba(255, 214, 140, .18); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+#fin h2 { font-size: 26px; }
+
+#fundido { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .35s; z-index: 9; }
+#fundido.negro { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .g, .g.v { transform: none !important; animation: none !important; }
+  .globo { scale: 1 !important; }
+  #franjas i, #dialogo .quien.entra { transition: none; animation: none; }
+  #mundo { transition: none; } .charla #mundo { transform: none; }
+  #titulo-zona.ver { animation-duration: .01s; opacity: 1; }
+  .ranas img, #vida svg.late, #b-cambiar.aviso { animation: none; }
+  #prologo .texto.ver, #prologo .pie { animation: none; opacity: 1; }
+  #titulo-capitulo.ver { animation-duration: 2.2s; }
+  #fin-piedras li.viva img { animation: none; }
+  .busto, #bustos.fuera .busto { transition: opacity .2s, filter .2s; transform: none !important; }
+  .busto .mueve { animation: none !important; }
+}
+@media (max-height: 600px) {
+  #botones { transform: scale(.86); transform-origin: 100% 100%; }
+  #dialogo .texto { font-size: 15px; }
+}
+/* En pantallas bajas (móvil apaisado) no caben: vuelve la carita redonda junto al nombre. */
+@media (max-height: 640px) {
+  #bustos { display: none; }
+  #dialogo.con-busto .quien img { display: block; }
+  #dialogo.con-busto .quien { padding-left: 4px; }
+}
