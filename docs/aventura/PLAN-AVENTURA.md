@@ -30,6 +30,7 @@ Va primero porque todo lo demás se apoya en esto.
 - [x] Control afinado antes de probar con gente: lo pulsado a destiempo no se pierde, puntería de la espada, empujar recto, marca de dónde caerá Lunar y botones con margen (README, «Ayudas de control»).
 - [x] Ninguna pieza se pierde: el bloque o tronco encajado vuelve solo a su sitio, y los troncos no caen al agua ancha.
 - [x] Registro de pruebas solo en el móvil, para aprender de quien juega (`docs/aventura/PRUEBAS-CON-GENTE.md`).
+- [x] El zoom del navegador ya no deja los botones de acción fuera de la pantalla (README, «Zoom del navegador»). Probado en Chromium con el pellizco que permite Safari; falta en un iPhone.
 - [ ] Probarlo en un iPhone de verdad, y con un mando de verdad.
 - [ ] Primeras pruebas con gente: 3–5 personas que no conozcan el juego, sin ayudarles.
 

@@ -66,11 +66,31 @@ function guardar() {
 
 // ───────────────────────── arranque ─────────────────────────
 function medir() {
-  const r = juegoEl.getBoundingClientRect();
-  pintor.medir(r.width, r.height, devicePixelRatio || 1);
+  const r = juegoEl.getBoundingClientRect(); // con la página ampliada, #juego está encogido (zoomPagina)
+  pintor.medir(r.width * zoomPagina, r.height * zoomPagina, devicePixelRatio || 1);
 }
 addEventListener('resize', medir);
 addEventListener('orientationchange', () => setTimeout(medir, 200));
+
+// Zoom del navegador. Safari deja ampliar la página aunque el viewport no quiera (accesibilidad) y la ampliación se
+// queda al volver a jugar: los botones de acción acaban fuera de la pantalla. Se corta el pellizco (gesture* es solo de
+// Safari; en las pantallas de menú lo corta también estilo.css) y, si aun así la página queda ampliada, #juego se
+// encoge y se pone justo sobre lo que se ve: el juego entero, botones incluidos, sigue a la vista y del mismo tamaño.
+for (const tipo of ['gesturestart', 'gesturechange']) document.addEventListener(tipo, e => e.preventDefault(), { passive: false });
+let zoomPagina = 1;
+function seguirZoom() {
+  const v = globalThis.visualViewport;
+  const s = v && v.scale > 1.01 ? v.scale : 1;
+  if (s === 1 && zoomPagina === 1) return;
+  zoomPagina = s;
+  if (s === 1) { juegoEl.style.transform = ''; return; }
+  // Un punto de la página a escala 1 (p) se ve donde caería con la vista sin ampliar: v.page + p / s.
+  const L = juegoEl.offsetLeft, T = juegoEl.offsetTop;
+  juegoEl.style.transform = `translate(${v.pageLeft + L / s - L}px, ${v.pageTop + T / s - T}px) scale(${1 / s})`;
+}
+globalThis.visualViewport?.addEventListener('resize', seguirZoom);
+globalThis.visualViewport?.addEventListener('scroll', seguirZoom);
+seguirZoom();
 
 async function iniciar() {
   medir();

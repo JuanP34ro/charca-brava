@@ -104,6 +104,7 @@ La rana que no manejas te sigue. Si no puede pasar por donde vas, se queda esper
 - **Voltereta**: Solar rueda casi dos casillas y, mientras rueda, nada la toca. Sin escudo, la habilidad siempre rueda; con escudo, rueda si se mueve y se cubre si está quieta.
 - **Mando**: sirve cualquier mando que el navegador reconozca (en el iPhone, los mandos Bluetooth). Al conectarlo sale un aviso con los botones.
 - **Cambio de zona**: un círculo se cierra sobre la rana y se abre en la zona nueva. Con «reducir movimiento» es un fundido.
+- **Zoom del navegador**: Safari deja ampliar la página aunque se le pida que no (por accesibilidad). En las pantallas de menú, que se desplazan, se podía pellizcar o tocar dos veces y la página se quedaba ampliada al volver a jugar, con los botones de acción fuera de la pantalla. Ahora esas pantallas solo se arrastran en vertical, y el pellizco de Safari está cortado. Si aun así la página queda ampliada, el juego se encoge y se coloca sobre lo que se ve: botones y palanca siguen a la vista, del mismo tamaño y con la misma respuesta.
 
 ### Ayudas de control
 
@@ -173,6 +174,7 @@ Sirven para que el juego haga lo que quien juega quería hacer, sin que se note.
   - `tests/aventura-crecida.test.mjs` prueba la acequia crecida: que ni Lunar la salta de una vez ni el tronco cae, que solo Lunar llega a la pasarela y que, al cortar los juncos, el agua baja de lejos a cerca y deja arena. También comprueba que se recuerda al volver (y en partidas de antes), y que lo que se dice allí no explica qué hacer.
   - `tests/aventura-registro.test.mjs` comprueba que el registro de pruebas se guarda y se resume bien, que ocupa poco y que ni él ni el juego tienen forma de enviar nada por la red.
   - `tests/aventura-pagina.test.mjs` comprueba que existen todos los dibujos y pistas que pide la página.
+  - `tests/aventura-zoom.test.mjs` comprueba que la página no se deja ampliar (viewport, pantallas que se desplazan y pellizco de Safari), que el juego se encoge si aun así se amplía, y que la palanca responde igual al dedo con y sin zoom.
   - `tests/aventura-poses.test.mjs` juega combos y remolinos y comprueba que cada golpe cae en el dibujo del tajo, que los tajos se encadenan sin saltos y que el remolino da cuando la hoja pasa.
   - `tests/aventura-historia.test.mjs` comprueba que cada consejo del cuaderno se puede ganar jugando, que la Abuela Carpa da la pista de lo que falta, que cada cosa que hiere tiene su pista al caer y que el final reparte el mérito. También comprueba que las láminas, las luces y la música de las cinemáticas existen, y que cada personaje que habla tiene su retrato. Además vigila el tono: que nadie suelte una moraleja, que los cuadros y las escenas sean cortos, que las marcas estén bien cerradas, que los silencios estén racionados y que Solar y Lunar tengan las mismas frases sueltas. También comprueba que cada cara usada exista, que cada busto que se pide salga en alguna línea y que las ranas compartan lado frente a los demás.
 

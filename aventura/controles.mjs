@@ -36,9 +36,11 @@ export class Controles {
       e.preventDefault();
       this.uso.add(e.pointerType === 'mouse' ? 'ratón' : 'táctil');
       z.setPointerCapture?.(e.pointerId);
-      const r = z.getBoundingClientRect();
-      this.toque = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX - r.left, cy: e.clientY - r.top };
-      this.radio = Math.max(38, Math.min(58, r.width * .16));
+      // k: lo que mide la zona en pantalla frente a su tamaño propio (1, salvo con la página ampliada: juego.mjs encoge
+      // el juego y aquí se pasa todo a medidas de la zona, para que la palanca se sienta igual).
+      const r = z.getBoundingClientRect(), k = z.offsetWidth ? r.width / z.offsetWidth : 1;
+      this.toque = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: (e.clientX - r.left) / k, cy: (e.clientY - r.top) / k, k };
+      this.radio = Math.max(38, Math.min(58, (z.offsetWidth || r.width) * .16));
       this.mostrarPalanca(true);
       this.mover(e.clientX, e.clientY);
     });
@@ -77,11 +79,11 @@ export class Controles {
   }
 
   mover(x, y) {
-    const t = this.toque;
-    let dx = x - t.x, dy = y - t.y;
+    const t = this.toque, e = t.k ?? 1;
+    let dx = (x - t.x) / e, dy = (y - t.y) / e;
     const d = Math.hypot(dx, dy), R = this.radio;
     // La base sigue al dedo si se aleja mucho (joystick flotante).
-    if (d > R * 1.35) { const k = (d - R * 1.35) / d; t.x += dx * k; t.y += dy * k; t.cx += dx * k; t.cy += dy * k; dx = x - t.x; dy = y - t.y; }
+    if (d > R * 1.35) { const k = (d - R * 1.35) / d; t.x += dx * k * e; t.y += dy * k * e; t.cx += dx * k; t.cy += dy * k; dx = (x - t.x) / e; dy = (y - t.y) / e; }
     const dd = Math.hypot(dx, dy);
     const m = Math.min(1, dd / R);
     // Zona muerta pequeña y respuesta un poco curva: más control a poca inclinación.

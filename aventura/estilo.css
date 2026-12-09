@@ -16,6 +16,10 @@ body { font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Seg
 button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
 
 #juego { position: relative; width: 100%; height: 100%; max-width: 540px; margin: 0 auto; overflow: hidden; background: #10231a; }
+/* Safari deja ampliar la página aunque el viewport no quiera (accesibilidad), y en lo que se desplaza (las pantallas
+   de menú) vuelven el pellizco y el doble toque: ahí solo se arrastra en vertical (.pantalla). Si aun así la página
+   queda ampliada, juego.mjs encoge #juego sobre lo que se ve para que los botones no se salgan. */
+#juego { transform-origin: 0 0; }
 @media (min-width: 541px) { #juego { box-shadow: 0 0 80px rgba(0, 0, 0, .6); } }
 #mundo { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 
@@ -241,7 +245,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 #derrota-intento { font-size: 13px; font-weight: 800; color: var(--oro); }
 
 /* ───────── pantallas ───────── */
-.pantalla { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: flex-start; overflow-y: auto; padding: calc(var(--sa-t) + 20px) 20px calc(var(--sa-b) + 20px); z-index: 10; background: radial-gradient(ellipse at 50% 30%, rgba(40, 70, 46, .75), rgba(6, 12, 9, .92)); }
+.pantalla { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: flex-start; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: calc(var(--sa-t) + 20px) 20px calc(var(--sa-b) + 20px); z-index: 10; background: radial-gradient(ellipse at 50% 30%, rgba(40, 70, 46, .75), rgba(6, 12, 9, .92)); }
 .pantalla[hidden] { display: none; }
 #portada { background: radial-gradient(ellipse at 50% 18%, #ffd9a0 0, #e8925a 22%, #4d6b3e 48%, #18301f 75%, #0b1510 100%); }
 .tarjeta { width: min(100%, 400px); margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
