@@ -2,6 +2,21 @@
 
 Un juego de defensa con dos ranas, espadas, seis oleadas, mejoras y el jefe final Don Zumbón. Funciona con controles táctiles o teclado y guarda récords y medallas en el navegador.
 
+## Parte 2 · La Canción de la Charca
+
+La historia sigue después del Eclipse en una **aventura de acción vista desde arriba**. Se llega desde el menú («PARTE 2 · La Canción de la Charca», debajo de JUGAR) o, al ganar el Eclipse, desde la tarjeta de victoria («SEGUIR LA HISTORIA →»). Arriba de la aventura, «← Parte 1» vuelve aquí.
+
+Se llama «Parte 2» y no «Capítulo 2» porque la propia aventura ya se divide en capítulos: la primera sección es el «Capítulo I · El molino que no canta».
+
+- **Dónde está.** Todo vive en `aventura/` y no comparte código con el clásico. Los dibujos que toma prestados de los pilotos están en `aventura/a/`.
+- **Partida aparte.** La aventura guarda su partida en `localStorage` con su propia clave (`charca-aventura-pro:v1`) y su registro de pruebas en `charca-aventura-pro:registro`. No toca los récords ni las medallas del clásico, ni al revés. El registro de pruebas se queda en el dispositivo y no se envía.
+- **Sin conexión, no.** El *service worker* del clásico no guarda la carpeta `aventura/` (unos 12 MB), así que la Parte 2 necesita red para abrirse.
+- **Probarla.** Sirve la raíz con `python3 -m http.server 8000 --bind 127.0.0.1` y abre http://127.0.0.1:8000/aventura/ (o http://127.0.0.1:8000/ y pulsa «PARTE 2»). `node --test tests/*.mjs` pasa también las pruebas de la aventura (`tests/aventura-*.test.mjs`).
+- **Documentación.** Cómo se juega, los controles, las ayudas de control y los ficheros: `docs/aventura/README.md`. La historia: `docs/aventura/HISTORIA.md`. Los diálogos: `docs/aventura/DIALOGOS.md`. Qué falta: `docs/aventura/PLAN-AVENTURA.md`. Cómo hacer pruebas con gente: `docs/aventura/PRUEBAS-CON-GENTE.md`. Los dibujos y sus prompts: `docs/aventura/DIBUJOS-*.md`.
+- **Música.** `python3 tools/componer_aventura.py` vuelve a componer las pistas de `aventura/audio/` con los mismos instrumentos que el clásico (partituras en `tools/musica/aventura.py`).
+
+La aventura se desarrolló primero en el repositorio privado `charca-brava-aventura` (rama `aventura-pro`). A partir de ahora se trabaja aquí.
+
 ## Duelo de Don Zumbón
 
 Esta rama contiene la versión revisada de Charca Brava: seis oleadas, primer duelo, transformación de Solar y Lunar y batalla del Eclipse.
@@ -161,7 +176,7 @@ El archivo `.nojekyll` permite publicar estos archivos estáticos directamente. 
 
 Abre la dirección publicada en **Safari**. Para crear un acceso en la pantalla de inicio, pulsa **Compartir → Añadir a la pantalla de inicio**.
 
-Sigue siendo un juego web: el acceso no lo convierte en una aplicación nativa. La primera vez necesita conexión; después, el *service worker* (`sw.js`) guarda una copia y el juego abre también sin red. Con conexión siempre se descarga la versión más reciente. Los récords y medallas pertenecen al navegador en el que juegas y no se sincronizan entre dispositivos.
+Sigue siendo un juego web: el acceso no lo convierte en una aplicación nativa. La primera vez necesita conexión; después, el *service worker* (`sw.js`) guarda una copia y el juego abre también sin red (la Parte 2 no: necesita conexión). Con conexión siempre se descarga la versión más reciente. Los récords y medallas pertenecen al navegador en el que juegas y no se sincronizan entre dispositivos.
 
 ## Archivos
 
@@ -188,4 +203,8 @@ Sigue siendo un juego web: el acceso no lo convierte en una aplicación nativa. 
 - `tools/make_icons.py`: genera los iconos a partir de `pond.webp` y `frogs-clang.png`.
 - `tools/montar_poses.py`, `tools/montar_ambiente.py`, `tools/montar_zumbon.py` y `tools/montar_cine.py`: preparan los dibujos de las poses, del escenario, de Don Zumbón y de las viñetas (ver `docs/DIBUJOS.md`).
 - `tools/componer_musica.py` y `tools/musica/`: componen y graban la banda sonora (ver «Banda sonora de cuento»).
+- `aventura/`: la Parte 2, «La Canción de la Charca» (ver arriba y `docs/aventura/README.md`).
+- `tests/aventura-*.test.mjs`: pruebas de la Parte 2.
+- `tools/componer_aventura.py` y `tools/musica/aventura.py`: componen la música de la Parte 2.
+- `docs/aventura/`: historia, diálogos, plan, pruebas con gente y prompts de los dibujos de la Parte 2.
 - `.nojekyll` y `.gitignore`: configuración básica del repositorio.

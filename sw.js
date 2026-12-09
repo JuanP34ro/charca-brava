@@ -1,9 +1,9 @@
 // Charca Brava · service worker para jugar sin conexión.
 // Red primero (así cada versión nueva llega en cuanto hay conexión) y,
 // si falla, la copia guardada. Solo archivos del propio juego.
-const CACHE = 'charca-brava-banda-2';
+const CACHE = 'charca-brava-parte2-1';
 const FILES = [
-  './', './index.html', './style.css?v=duelo-7', './game.mjs?v=duelo-13',
+  './', './index.html', './style.css?v=parte2-1', './game.mjs?v=duelo-13',
   './core.mjs?v=duelo-2', './frog-animation.mjs?v=vivo-1', './combat-visuals.mjs?v=duelo-3', './profile.mjs',
   './pond-depth.mjs', './pond-painter.mjs?v=vivo-1', './menu-scene.mjs?v=vivo-2', './victory-card.mjs?v=duelo-11',
   './fx.mjs?v=blade-1', './sword-timing.mjs', './ambient.mjs?v=vivo-2', './music.mjs?v=banda-1', './soundtrack.mjs', './phone-audio.mjs?v=banda-1', './buffered-phone-fx.mjs', './phone-clips.mjs', './assets/audio/combat-buffer.wav', './manifest.webmanifest',
@@ -57,6 +57,8 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  // La Parte 2 (aventura/) va por su cuenta, sin esta caché: así cada versión suya llega entera.
+  if (new URL(request.url).pathname.includes('/aventura/')) return;
   const range=request.headers.get('Range');
   if(range && new URL(request.url).pathname.endsWith('.m4a')){
     event.respondWith(audioRange(request,range).catch(()=>fetch(request)));
