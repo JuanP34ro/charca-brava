@@ -1,6 +1,6 @@
 # Charca Brava · Parte 2 · La Canción de la Charca
 
-Es la segunda parte de Charca Brava y vive en la carpeta `aventura/`. Se abre desde el menú del clásico («PARTE 2») y desde la tarjeta de victoria del Eclipse («SEGUIR LA HISTORIA →»). Es una aventura de acción vista desde arriba, en vertical: se recorren zonas conectadas, se lucha con espada, se resuelven acertijos con las dos ranas, se consiguen objetos y hay una mazmorra con su jefe. Guarda la partida en `localStorage` con la clave `charca-aventura-pro:v1`, separada del clásico.
+Es la segunda parte de Charca Brava y vive en la carpeta `aventura/`. De momento está oculta: el clásico no la enlaza y solo se abre yendo a `aventura/` directamente (README de la raíz, «Parte 2»). Cuando se enseñe, se abrirá desde el menú del clásico («PARTE 2») y desde la tarjeta de victoria del Eclipse («SEGUIR LA HISTORIA →»). Es una aventura de acción vista desde arriba, en vertical: se recorren zonas conectadas, se lucha con espada, se resuelven acertijos con las dos ranas, se consiguen objetos y hay una mazmorra con su jefe. Guarda la partida en `localStorage` con la clave `charca-aventura-pro:v1`, separada del clásico.
 
 ## La historia: La Canción de la Charca
 

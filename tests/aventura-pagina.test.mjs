@@ -17,6 +17,14 @@ test('index.html carga el juego y su estilo', () => {
   }
 });
 
+test('de momento la Parte 2 está oculta: el clásico no la enlaza y los buscadores no la indexan', () => {
+  // Para enseñarla: deshacer el commit «Parte 2 oculta de momento» y cambiar esta prueba (README, «Parte 2»).
+  const clasico = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(clasico, /aventura\//, 'el clásico enlaza la aventura');
+  const html = fs.readFileSync(new URL('index.html', carpeta), 'utf8');
+  assert.match(html, /<meta name="robots" content="noindex">/);
+});
+
 test('todos los dibujos que usa el pintor están en aventura/', () => {
   for (const [k, ruta] of Object.entries(IMAGENES)) assert.ok(existe(ruta), `${k}: falta ${ruta}`);
   for (const r of ['a/solar.webp', 'a/lunar.webp', 'a/avispa.webp']) assert.ok(existe(r), `falta ${r}`);
